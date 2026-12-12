@@ -5,16 +5,24 @@ const DICT = {
   es: {
     brand1: 'CROWD DOG',
     defaultName: 'HINCHA',
-    brand2: '¡ARMÁ EL PANCHO CON LA TRIBUNA!',
+    brand2: '¡ARMÁ EL PANCHO CON TODA LA TRIBUNA!',
+    facts: '2 A 10 JUGADORES · PARTIDAS CORTAS · TECLADO, TÁCTIL O CÁMARA',
     tagline: 'Toda la tribuna. Un pan. Una salchicha. Poco tiempo.',
     quickPlay: '¡JUGAR YA!',
     quickSub: 'AL TOQUE, CON BOTS',
-    yourName: 'TU NOMBRE',
-    namePh: 'EJ: VALEN',
+    yourName: 'TU APODO',
+    namePh: 'ESCRIBÍ UN APODO',
+    randomName: 'OTRO APODO AL AZAR',
+    nickWords: 'HINCHA CHORI MOSTAZA KETCHUP SALSITA MILANGA ALFAJOR BOMBO PANCHO TRIBUNA GAMBETA CRACK',
     create: 'CREAR SALA CON AMIGOS',
-    orJoin: 'o unite a una',
+    createSub: 'Y PASALES EL LINK',
+    or: 'O',
+    soloPlay: 'PROBAR SOLO CON BOTS →',
+    invitedTo: 'TE INVITARON A LA SALA',
+    enterRoom: 'ENTRAR A LA SALA',
+    orNewRoom: 'O CREAR UNA SALA NUEVA',
     codePh: 'CÓDIGO',
-    join: 'UNIRSE',
+    join: 'UNIRME',
     codeLen: 'EL CÓDIGO TIENE {n} LETRAS',
     roomFull: 'ESA SALA ESTÁ LLENA (MÁXIMO 10 JUGADORES)',
     roomFullNote: 'SALA LLENA: MÁXIMO {n} JUGADORES. SI ENTRA ALGUIEN MÁS, REEMPLAZA A UN BOT.',
@@ -125,14 +133,22 @@ const DICT = {
   en: {
     brand1: 'CROWD DOG',
     defaultName: 'FAN',
-    brand2: 'BUILD THE HOT DOG WITH THE CROWD!',
+    brand2: 'BUILD THE HOT DOG WITH THE WHOLE CROWD!',
+    facts: '2 TO 10 PLAYERS · SHORT ROUNDS · KEYBOARD, TOUCH OR CAMERA',
     tagline: 'The whole crowd. One bun. One sausage. No time.',
     quickPlay: 'PLAY NOW!',
     quickSub: 'INSTANTLY, WITH BOTS',
-    yourName: 'YOUR NAME',
-    namePh: 'E.G. ALEX',
-    create: 'CREATE ROOM WITH FRIENDS',
-    orJoin: 'or join one',
+    yourName: 'YOUR NICKNAME',
+    namePh: 'TYPE A NICKNAME',
+    randomName: 'ANOTHER RANDOM NICKNAME',
+    nickWords: 'FAN RELISH PICKLE NACHO MUSTARD KETCHUP ROOKIE MASCOT CAPTAIN BUNNY CHAMP LEGEND',
+    create: 'CREATE A ROOM WITH FRIENDS',
+    createSub: 'AND SEND THEM THE LINK',
+    or: 'OR',
+    soloPlay: 'TRY IT SOLO WITH BOTS →',
+    invitedTo: "YOU'RE INVITED TO ROOM",
+    enterRoom: 'JOIN THE ROOM',
+    orNewRoom: 'OR CREATE A NEW ROOM',
     codePh: 'CODE',
     join: 'JOIN',
     codeLen: 'THE CODE HAS {n} LETTERS',
@@ -245,8 +261,15 @@ const DICT = {
 let lang = localStorage.getItem('pancho-lang') || ((navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en');
 
 export function t(key, vars = {}) {
-  const s = DICT[lang][key] ?? DICT.es[key] ?? key;
-  return s.replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
+  const s = (DICT[lang][key] ?? DICT.es[key] ?? key).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? '');
+  return pixelSafe(s);
+}
+
+// La letra pixelada (Press Start 2P) dibuja Á É Í Ó Ú como si fueran minúsculas ("CóDIGO").
+// En los textos que van todo en mayúsculas sacamos la tilde; los que tienen minúsculas quedan igual.
+const PLAIN = { Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U', Ü: 'U' };
+function pixelSafe(s) {
+  return /[a-zß-ÿ]/.test(s) ? s : s.replace(/[ÁÉÍÓÚÜ]/g, (c) => PLAIN[c]);
 }
 
 export function getLang() {

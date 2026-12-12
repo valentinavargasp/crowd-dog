@@ -34,23 +34,49 @@
     <meta name="apple-mobile-web-app-title" content="Crowd Dog" />
   </head>
   <body>
-    <button id="btnLang" class="btn ghost lang" title="Idioma / Language">EN</button>
+    <button id="btnLang" class="btn ghost lang" title="Idioma / Language" aria-label="Idioma / Language"><span data-l="es">ES</span><i>|</i><span data-l="en">EN</span></button>
+    <div class="home-bg" aria-hidden="true"><canvas id="homeBg" width="384" height="216"></canvas></div>
 
     <main id="app">
       <!-- INICIO -->
       <section id="home" class="screen">
         <canvas id="logo" width="90" height="34"></canvas>
-        <h1><span data-i18n="brand1">CROWD DOG</span><br /><span class="sub" data-i18n="brand2">¡ARMÁ EL PANCHO CON LA TRIBUNA!</span></h1>
-        <p class="tag" data-i18n="tagline">Toda la tribuna. Un pan. Una salchicha. Poco tiempo.</p>
-        <label class="field"><span data-i18n="yourName">TU NOMBRE</span><input id="name" maxlength="10" autocomplete="off" data-i18n-ph="namePh" /></label>
-        <button id="btnQuick" class="btn big go quick"><span data-i18n="quickPlay">¡JUGAR YA!</span><small data-i18n="quickSub">AL TOQUE, CON BOTS</small></button>
-        <button id="btnCreate" class="btn" data-i18n="create">CREAR SALA CON AMIGOS</button>
-        <div class="or" data-i18n="orJoin">o unite a una</div>
-        <div class="row">
-          <input id="code" maxlength="5" autocomplete="off" data-i18n-ph="codePh" />
-          <button id="btnJoin" class="btn" data-i18n="join">UNIRSE</button>
+        <h1 data-i18n="brand1">CROWD DOG</h1>
+        <p class="tagline" data-i18n="brand2">¡ARMÁ EL PANCHO CON TODA LA TRIBUNA!</p>
+        <p class="facts" data-i18n="facts">2 A 10 JUGADORES · PARTIDAS CORTAS · TECLADO, TÁCTIL O CÁMARA</p>
+
+        <div class="home-panel">
+          <!-- solo cuando llegás con un link de invitación -->
+          <div id="inviteBox" class="invite hidden">
+            <span data-i18n="invitedTo">TE INVITARON A LA SALA</span>
+            <strong id="inviteCode">-----</strong>
+          </div>
+
+          <div class="field">
+            <label for="name" data-i18n="yourName">TU APODO</label>
+            <div class="name-row">
+              <input id="name" maxlength="10" autocomplete="off" spellcheck="false" data-i18n-ph="namePh" />
+              <button id="btnDice" class="btn ghost dice" type="button" data-i18n-title="randomName" aria-label="🎲">🎲</button>
+            </div>
+          </div>
+
+          <div id="homeNormal" class="home-actions">
+            <button id="btnCreate" class="btn big go block"><span data-i18n="create">CREAR SALA CON AMIGOS</span><small data-i18n="createSub">Y PASALES EL LINK</small></button>
+            <div class="or"><span data-i18n="or">O</span></div>
+            <div class="join-row">
+              <input id="code" maxlength="5" autocomplete="off" spellcheck="false" data-i18n-ph="codePh" aria-label="Código" />
+              <button id="btnJoin" class="btn" data-i18n="join">UNIRME</button>
+            </div>
+            <button id="btnQuick" class="link-btn" data-i18n="soloPlay">PROBAR SOLO CON BOTS →</button>
+          </div>
+
+          <div id="homeInvite" class="home-actions hidden">
+            <button id="btnEnter" class="btn big go block" data-i18n="enterRoom">ENTRAR A LA SALA</button>
+            <button id="btnNotInvited" class="link-btn" data-i18n="orNewRoom">O CREAR UNA SALA NUEVA</button>
+          </div>
+
+          <p id="homeMsg" class="msg" role="alert"></p>
         </div>
-        <p id="homeMsg" class="msg"></p>
         <footer class="credits">
           <span>MADE WITH <span class="heart" role="img" aria-label="love">❤️</span> BY</span>
           <a href="https://github.com/valentinavargasp" target="_blank" rel="noopener">

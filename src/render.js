@@ -504,6 +504,31 @@ export class Renderer {
 }
 
 // Dibuja el logo en un canvas chico (pantalla de inicio)
+// Fondo de la pantalla de inicio: la misma tribuna del juego, alentando.
+// Solo dibuja cuando cambia el cuadro (2 por segundo) y solo mientras se ve el inicio.
+export function startBackdrop(cv) {
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const frames = makeStadium();
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let raf = 0;
+  let last = -1;
+  const loop = (ms) => {
+    const f = still ? 0 : Math.floor(ms / 400) % frames.length;
+    if (f !== last) {
+      g.drawImage(frames[f], 0, 0);
+      last = f;
+    }
+    raf = requestAnimationFrame(loop);
+  };
+  return {
+    run(on) {
+      cancelAnimationFrame(raf);
+      raf = on ? requestAnimationFrame(loop) : 0;
+    },
+  };
+}
+
 export function drawLogo(cv) {
   const g = cv.getContext('2d');
   g.imageSmoothingEnabled = false;

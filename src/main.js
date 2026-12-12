@@ -1,7 +1,7 @@
 import './style.css';
 import { connect } from './net.js';
 import { stepPlayer, FEET, W, TEAM, IDLE_AFTER } from './sim.js';
-import { Renderer, drawLogo } from './render.js';
+import { Renderer, drawLogo, startBackdrop } from './render.js';
 import { Display } from './fx.js';
 import { sfx, unlockAudio, toggleMute } from './audio.js';
 import { CameraControl } from './camera.js';
@@ -45,6 +45,9 @@ const renderer = new Renderer(frameCanvas);
 const display = new Display($('#cv'));
 if (import.meta.env.DEV) Object.assign(window, { __display: display, __renderer: renderer });
 drawLogo($('#logo'));
+const backdrop = startBackdrop($('#homeBg'));
+document.body.classList.add('on-home');
+backdrop.run(true);
 
 const isAdmin = () => S.myPid && S.lobby.admin === S.myPid;
 
@@ -53,6 +56,8 @@ function show(id) {
   S.screen = id;
   for (const s of $$('.screen')) s.classList.toggle('hidden', s.id !== id);
   document.body.classList.toggle('in-game', id === 'game');
+  document.body.classList.toggle('on-home', id === 'home');
+  backdrop.run(id === 'home');
   if (id !== 'game') document.body.classList.remove('ended');
   keepAwake(id === 'game');
   $('#btnLang').classList.toggle('hidden', id === 'game');
@@ -68,6 +73,7 @@ function goHome(msg = '') {
   S.snap = null;
   S.gid = null;
   history.replaceState(null, '', location.pathname);
+  setInvite(null);
   show('home');
   $('#homeMsg').textContent = msg;
 }
@@ -75,7 +81,8 @@ function goHome(msg = '') {
 // ---------- idioma ----------
 function refreshTexts() {
   applyDom();
-  $('#btnLang').textContent = getLang() === 'es' ? 'EN' : 'ES';
+  for (const s of $$('#btnLang [data-l]')) s.classList.toggle('on', s.dataset.l === getLang());
+  if (S.autoNick) setNick(randomNick(), true); // el apodo al azar cambia de idioma con el resto
   cam.onChange();
   if (S.screen === 'lobby') renderLobby();
 }
@@ -87,14 +94,47 @@ $('#btnLang').onclick = () => {
 // ---------- inicio ----------
 const params = new URLSearchParams(location.search);
 const validCode = (c) => c.length === CODE_LEN && [...c].every((ch) => CODE_CHARS.includes(ch));
-$('#name').value = params.get('nombre') || localStorage.getItem('pancho-name') || '';
 $('#code').maxLength = CODE_LEN;
-if (params.get('sala')) $('#code').value = params.get('sala').toUpperCase();
+
+// ---------- apodo ----------
+// Si no elegiste uno, te proponemos uno divertido al azar (y con el dado lo cambiás).
+function randomNick() {
+  const words = t('nickWords').split(' ');
+  return `${pick(words)} ${Math.floor(Math.random() * 90 + 10)}`.slice(0, 10);
+}
+function setNick(name, auto) {
+  $('#name').value = name;
+  S.autoNick = auto;
+}
+const savedNick = params.get('nombre') || localStorage.getItem('pancho-name');
+if (savedNick) setNick(savedNick.toUpperCase().slice(0, 10), false);
+else setNick(randomNick(), true);
+$('#name').addEventListener('input', () => (S.autoNick = false));
+$('#btnDice').onclick = () => {
+  setNick(randomNick(), false);
+  $('#name').focus();
+};
 
 function myName() {
   const n = $('#name').value.trim().toUpperCase().slice(0, 10);
-  return n || t('defaultName') + Math.floor(Math.random() * 90 + 10);
+  return n || randomNick();
 }
+
+// ---------- llegaste con un link de invitación ----------
+function setInvite(code) {
+  S.invite = code;
+  $('#inviteBox').classList.toggle('hidden', !code);
+  $('#homeInvite').classList.toggle('hidden', !code);
+  $('#homeNormal').classList.toggle('hidden', !!code);
+  $('#home').classList.toggle('invited', !!code);
+  if (code) $('#inviteCode').textContent = code;
+}
+$('#btnEnter').onclick = () => enterRoom(S.invite);
+$('#btnNotInvited').onclick = () => {
+  history.replaceState(null, '', location.pathname);
+  setInvite(null);
+  $('#homeMsg').textContent = '';
+};
 
 function genCode() {
   return Array.from({ length: CODE_LEN }, () => pick(CODE_CHARS)).join('');
@@ -658,3 +698,5 @@ refreshTexts();
 const autoCode = (params.get('crear') || params.get('sala') || '').toUpperCase();
 if (params.get('crear') && validCode(autoCode)) enterRoom(autoCode, { create: true });
 else if (params.get('sala') && params.get('auto') && validCode(autoCode)) enterRoom(autoCode);
+else if (params.get('sala') && validCode(autoCode)) setInvite(autoCode);
+else setInvite(null);
