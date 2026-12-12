@@ -152,6 +152,25 @@ function bodyContact(A, B) {
 
 // ---------- Juego ----------
 const HOLD_MAX = 12; // segundos máximos esperando que giren el celular
+
+// Sorpresas: como mucho una por partida, y nunca en los últimos 5 segundos.
+//  - viento ('w'): empuja suave los inflables hacia un costado (a los dos panchos por igual en equipos)
+//  - gaviota ('g'): solo de fondo, le roba el pancho a alguien de la tribuna (no toca el juego)
+const SPECIAL = { w: { dur: 6, force: 22 }, g: { dur: 4.5 } };
+function planSpecial(time) {
+  const r = Math.random();
+  const kind = r < 0.4 ? 'w' : r < 0.8 ? 'g' : null;
+  if (!kind) return null;
+  const dur = SPECIAL[kind].dur;
+  const earliest = 5;
+  const latest = time - 5 - dur;
+  if (latest <= earliest) return null;
+  return { kind, at: earliest + Math.random() * (latest - earliest), dur, dir: Math.random() < 0.5 ? -1 : 1, x: Math.round(60 + Math.random() * (W - 120)), started: false };
+}
+
+// La ola: si todos los jugadores (al menos 2 personas, sin contar bots) saltan casi a la vez
+const OLA_WINDOW = 0.45;
+const OLA_COOLDOWN = 8;
 let gidCounter = 1;
 
 export class Game {
@@ -167,6 +186,9 @@ export class Game {
     this.result = null; // { win: bool, team: -1|0|1 }
     this.gid = Date.now() % 100000 + gidCounter++;
     this.events = [];
+    this.clock = 0;
+    this.olaCd = 0;
+    this.special = planSpecial(time);
     this.players = new Map();
     players.forEach((pl, i) => this.addPlayer(pl, (i + 0.5) / players.length));
 
@@ -275,7 +297,12 @@ export class Game {
       }
       // cuánto hace que no toca nada (a los 3 s se pone a tomar gaseosa)
       p.still = p.keys ? 0 : (p.still || 0) + dt;
+      // despegue de un salto (para la ola)
+      if (p.wasGround && !p.onGround && p.vy < 0) p.jumpAt = this.clock;
+      p.wasGround = p.onGround;
     }
+    this.clock += dt;
+    this.checkOla(dt);
 
     if (this.phase === 'countdown') {
       if (this.waiting()) {
@@ -299,9 +326,11 @@ export class Game {
     }
 
     // inflables
+    const wind = this.windForce();
     for (const b of this.bodies) {
       if (b.locked) continue;
       b.vy += OBJ.grav * dt;
+      b.vx += wind * dt;
       b.vx *= Math.exp(-0.5 * dt);
       b.vy *= Math.exp(-0.35 * dt);
       b.w *= Math.exp(-1.4 * dt);
@@ -365,6 +394,36 @@ export class Game {
         this.timeLeft = 0;
         this.finish({ win: false, team: -1, close: this.closeness() });
       }
+    }
+  }
+
+  // Sorpresa en curso: [tipo, avance 0..1, dirección, x] o null
+  specialNow() {
+    const sp = this.special;
+    if (!sp || this.phase !== 'play') return null;
+    const u = (this.time - this.timeLeft - sp.at) / sp.dur;
+    if (u < 0 || u > 1) return null;
+    if (!sp.started) {
+      sp.started = true;
+      this.events.push([sp.kind === 'w' ? 'wind' : 'gull', sp.dir]);
+    }
+    return [sp.kind, u, sp.dir, sp.x];
+  }
+
+  windForce() {
+    const sp = this.specialNow();
+    if (!sp || sp[0] !== 'w') return 0;
+    return sp[2] * SPECIAL.w.force * Math.sin(Math.PI * sp[1]); // sube, sopla y se calma
+  }
+
+  checkOla(dt) {
+    this.olaCd = Math.max(0, this.olaCd - dt);
+    if (this.olaCd > 0 || this.phase === 'end') return;
+    const humans = [...this.players.values()].filter((p) => !p.bot);
+    if (humans.length < 2) return;
+    if (humans.every((p) => p.jumpAt != null && this.clock - p.jumpAt < OLA_WINDOW)) {
+      this.olaCd = OLA_COOLDOWN;
+      this.events.push(['ola']);
     }
   }
 
@@ -527,6 +586,10 @@ export class Game {
       tl: r1(this.timeLeft),
       cd: r2(this.countdown),
       w: this.waiting(),
+      sp: (() => {
+        const v = this.specialNow();
+        return v && [v[0], r2(v[1]), v[2], v[3]];
+      })(),
       r: this.result,
       b: this.bodies.map((b) => [b.kind, b.team, r1(b.x), r1(b.y), r2(b.a), r1(b.vx), r1(b.vy), r2(b.w)]),
       p,

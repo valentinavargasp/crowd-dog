@@ -51,6 +51,8 @@ const G = {
   "'": ['.#.', '.#.', '...', '...', '...'],
   ' ': ['...', '...', '...', '...', '...'],
   '♥': ['...', '#.#', '###', '###', '.#.'],
+  '<': ['..#', '.#.', '#..', '.#.', '..#'],
+  '>': ['#..', '.#.', '..#', '.#.', '#..'],
 };
 
 export function normalize(text) {
@@ -59,7 +61,7 @@ export function normalize(text) {
     .replace(/Ñ/g, 'N')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Z0-9!¡?¿.,:\-+/()'♥ ]/g, '');
+    .replace(/[^A-Z0-9!¡?¿.,:\-+/()'♥<> ]/g, '');
 }
 
 export function textWidth(text, scale = 1) {

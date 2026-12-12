@@ -3,7 +3,7 @@ import { connect } from './net.js';
 import { stepPlayer, FEET, W, TEAM, IDLE_AFTER } from './sim.js';
 import { Renderer, drawLogo, startBackdrop } from './render.js';
 import { Display } from './fx.js';
-import { sfx, unlockAudio, toggleMute } from './audio.js';
+import { sfx, unlockAudio, cycleSound, soundMode, music, ambience } from './audio.js';
 import { CameraControl } from './camera.js';
 import { t, getLang, setLang, applyDom } from './i18n.js';
 import { openShare, closeShare } from './share.js';
@@ -68,6 +68,8 @@ function show(id) {
   document.body.classList.toggle('in-game', id === 'game');
   document.body.classList.toggle('on-home', id === 'home');
   backdrop.run(id === 'home');
+  music.set(id === 'lobby' ? 'lobby' : id === 'game' ? 'game' : 'off');
+  if (id !== 'game') ambience(0);
   if (id !== 'game') document.body.classList.remove('ended');
   keepAwake(id === 'game');
   $('#btnLang').classList.toggle('hidden', id !== 'home'); // el idioma se elige en el inicio
@@ -307,12 +309,16 @@ $('#btnAgain').onclick = () => {
 $('#btnBack').onclick = () => send({ t: 'lobby' });
 $('#btnLeave').onclick = () => goHome();
 $('#btnExit').onclick = () => confirmExit();
-function setMuteBtn(muted) {
-  $('#btnMute .ico').textContent = muted ? '🔇' : '🔊';
-  $('#btnMute').title = t(muted ? 'soundOn' : 'soundOff');
+// Sonido en tres pasos: todo → sin música → silencio
+function setMuteBtn(m) {
+  $('#btnMute .ico').textContent = { all: '🔊', sfx: '🔉', off: '🔇' }[m];
+  $('#btnMute').title = t({ all: 'sndAllTip', sfx: 'sndSfxTip', off: 'sndOffTip' }[m]);
   $('#btnMute').setAttribute('aria-label', $('#btnMute').title);
 }
-$('#btnMute').onclick = () => setMuteBtn(toggleMute());
+$('#btnMute').onclick = () => {
+  unlockAudio();
+  setMuteBtn(cycleSound());
+};
 $('#btnShare').onclick = () => {
   const v = buildView();
   if (v?.result) openShare(renderer.c, shareStats(v));
@@ -542,6 +548,7 @@ function buildView() {
     tutorial: !localStorage.getItem('pancho-tut'),
     touch: isTouch,
     waiting: s.w || 0,
+    special: s.sp || null,
     record: s.ph === 'end' ? S.record : '',
     bodies: S.cv.bodies, players,
   };
@@ -560,6 +567,32 @@ function handleEvents(ev) {
       sfx.go();
     }
     else if (e[0] === 't') sfx.tick();
+    else if (e[0] === 'ola') {
+      renderer.ola();
+      sfx.ola();
+    } else if (e[0] === 'wind') sfx.wind(e[1]);
+    else if (e[0] === 'gull') sfx.gull();
+  }
+}
+
+// Tribuna y música según lo que pasa: suben cuando el pancho está por entrar; "¡uuuh!" si se escapa
+function crowdSound(v, dt) {
+  const sc = renderer.scene || { near: 0 };
+  const play = v.phase === 'play';
+  // en equipos la tribuna alienta del lado del equipo que va mejor (ketchup a la izquierda, mostaza a la derecha)
+  const pan = v.mode === 'teams' && sc.teams ? (sc.teams[1] - sc.teams[0]) * 0.8 : (sc.x / W) * 1.2 - 0.6;
+  ambience(v.phase === 'end' ? 0.012 : 0.018 + (play ? sc.near * 0.05 : 0), pan);
+  const tension = play && (v.timeLeft <= 10 || sc.near > 0.6);
+  music.set(v.phase === 'end' ? 'off' : tension ? 'tension' : 'game');
+  S.oohCd = Math.max(0, (S.oohCd || 0) - dt);
+  if (!play) return (S.peakNear = 0);
+  S.peakNear = Math.max(S.peakNear || 0, sc.near);
+  if (S.peakNear > 0.7 && sc.near < 0.35) {
+    S.peakNear = 0;
+    if (!S.oohCd) {
+      sfx.ooh();
+      S.oohCd = 3;
+    }
   }
 }
 
@@ -679,6 +712,7 @@ function frame() {
       renderer.draw(v, dt);
       display.present(frameCanvas, dt, renderer.scene);
       watchView(v);
+      crowdSound(v, dt);
     }
   }
   requestAnimationFrame(frame);
@@ -686,7 +720,7 @@ function frame() {
 requestAnimationFrame(frame);
 
 refreshTexts();
-setMuteBtn(false);
+setMuteBtn(soundMode());
 
 // arranque automático (útil para probar: ?crear=ABCDE o ?sala=ABCDE&auto=1)
 const autoCode = (params.get('crear') || params.get('sala') || '').toUpperCase();

@@ -1,5 +1,5 @@
 // Todo el dibujo en pixel art, generado por código (sin assets externos).
-import { W, H, FEET, OBJ_FLOOR, TEAM } from './sim.js';
+import { W, H, FEET, OBJ_FLOOR, TEAM, SAUSAGE_REST_Y } from './sim.js';
 import { drawText, textWidth } from './font.js';
 import { t } from './i18n.js';
 
@@ -23,6 +23,11 @@ function rng(seed) {
 // ---------- Estadio ----------
 const CROWD_SHIRTS = ['#b3242c', '#b3242c', '#c9333a', '#9e1f26', '#e8e3e0', '#d9d4d0', '#6b6f7d', '#24305e', '#b3242c'];
 const SKINS = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
+// en KETCHUP VS MOSTAZA la tribuna se divide: izquierda roja, derecha amarilla
+const TEAM_SHIRTS = [
+  ['#b3242c', '#c9333a', '#9e1f26', '#b3242c', '#e8e3e0'],
+  ['#e0b021', '#f2c230', '#c99a18', '#e0b021', '#e8e3e0'],
+];
 
 // El estadio se arma en capas para que la hinchada pueda moverse:
 //  back  = techo, luces, bandeja y gradas (sin gente)
@@ -31,14 +36,15 @@ const SKINS = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
 //  front = baranda, pasillo y campo
 // Con la tribuna tranquila se usan dos cuadros ya armados (lo más barato).
 // Cuando el pancho se acerca, la gente cercana se dibuja una por una: levanta los brazos y salta.
-function makeStadium() {
+function makeStadium(teams = false) {
   const r = rng(112);
   const crowd = [];
   const combos = new Map(); // remera+piel+gorra → lugar en el atlas
   for (let y = 36; y < 186; y += 7) {
     for (let x = 1 + Math.floor(r() * 3); x < W - 2; x += 5 + Math.floor(r() * 2)) {
       if (r() < 0.06) continue;
-      const shirt = CROWD_SHIRTS[Math.floor(r() * CROWD_SHIRTS.length)];
+      const list = teams ? TEAM_SHIRTS[x < W / 2 ? 0 : 1] : CROWD_SHIRTS;
+      const shirt = list[Math.floor(r() * list.length)];
       const skin = SKINS[Math.floor(r() * SKINS.length)];
       const cap = r() < 0.35 ? (r() < 0.7 ? '#c9333a' : '#eee') : null;
       const up = [r() < 0.3, r() < 0.3];
@@ -141,7 +147,7 @@ function makeStadium() {
     g.drawImage(front, 0, 0);
   };
   const frames = [0, 1].map((f) => layer((g) => compose(g, (p) => [p.up[f], 0])));
-  return { frames, compose };
+  return { frames, compose, crowd };
 }
 
 // ---------- Pan ----------
@@ -348,12 +354,21 @@ function drawPerson(g, p, t) {
   }
 }
 
+// gaviota: dos cuadros (alas arriba / alas abajo), mirando a la derecha
+const GULL = [
+  ['G...........G', '.GW.......WG.', '..WW.....WW..', '...WWWWWWWKO.', '....WWWWW....'],
+  ['.............', '.............', '...WWWWWWWKO.', '..WWWWWWWW...', '.GW......WG..', 'G..........G.'],
+];
+const GULL_COLORS = { W: '#f4f4f4', G: '#9aa2b4', K: '#0c0b14', O: '#ffb02e' };
+
 export class Renderer {
   constructor(cv) {
     this.c = cv;
     this.g = cv.getContext('2d');
-    this.stadium = makeStadium();
-    this.party = 0; // segundos de festejo de la tribuna
+    this.stadia = {}; // uno por modo (en equipos la tribuna tiene dos colores)
+    this.winT = -1; // segundos desde que entró el pancho (-1 = no hay festejo)
+    this.winTeam = -1;
+    this.olaT = -1; // segundos desde que arrancó la ola (-1 = no hay)
     this.scene = null; // dónde está el pancho y cuánta emoción hay (lo usan las luces de fx.js)
     this.spr = {};
     for (const team of [-1, 0, 1]) {
@@ -385,7 +400,8 @@ export class Renderer {
   // gpuConfetti: el confeti lo dibuja la placa de video (fx.js); acá solo si no hay WebGL
   celebrate(win, team, gpuConfetti = false) {
     if (!win) return;
-    this.party = 6;
+    this.winT = 0;
+    this.winTeam = team;
     const palette = Renderer.palette(team);
     for (let i = 0; i < (gpuConfetti ? 0 : 160); i++) {
       this.parts.push({
@@ -399,41 +415,186 @@ export class Renderer {
     }
   }
 
-  // Qué tan cerca está la salchicha de su pan (0 lejos … 1 casi adentro) y dónde pasa la acción
+  ola() {
+    this.olaT = 0;
+  }
+
+  // Qué tan cerca está la salchicha de su pan (0 lejos … 1 casi adentro) y dónde pasa la acción.
+  // En equipos, también cuánto le falta a cada uno (teams[0] ketchup, teams[1] mostaza).
   sceneOf(view) {
     let best = null;
+    const teams = [0, 0];
+    const nearOf = (d) => Math.max(0, Math.min(1, 1 - (d - 15) / 130)) ** 1.5;
     for (const bun of view.bodies) {
       if (bun.kind !== 0) continue;
       for (const s of view.bodies) {
         if (s.kind !== 1 || s.team !== bun.team) continue;
         const d = Math.hypot(s.x - bun.x, s.y - bun.y);
+        if (bun.team === 0 || bun.team === 1) teams[bun.team] = nearOf(d);
         if (!best || d < best.d) best = { d, x: (s.x + bun.x) / 2, y: (s.y + bun.y) / 2, bx: bun.x, by: bun.y };
       }
     }
-    if (!best) return { near: 0, x: W / 2, y: H / 2, bx: W / 2, by: H / 2 };
-    const near = Math.max(0, Math.min(1, 1 - (best.d - 15) / 130)) ** 1.5;
-    return { near: view.phase === 'play' ? near : 0, ...best };
+    if (!best) return { near: 0, x: W / 2, y: H / 2, bx: W / 2, by: H / 2, teams };
+    const play = view.phase === 'play';
+    return { near: play ? nearOf(best.d) : 0, ...best, teams: play ? teams : [0, 0] };
   }
 
   drawStands(view, dt) {
     const g = this.g;
+    const teams = view.mode === 'teams';
+    const key = teams ? 'teams' : 'coop';
+    const st = (this.stadia[key] ||= makeStadium(teams));
     const sc = (this.scene = this.sceneOf(view));
-    this.party = Math.max(0, this.party - dt);
-    const party = view.phase === 'end' && this.party > 0 ? Math.min(1, this.party / 1.5) : 0;
-    this.scene.party = party;
+    if (view.phase !== 'end') this.winT = -1;
+    if (this.winT >= 0) this.winT += dt;
+    if (this.olaT >= 0) this.olaT = this.olaT > 3 ? -1 : this.olaT + dt;
+    const winT = this.winT;
+    sc.party = winT >= 0 && winT < 8 ? 1 : 0;
+    const gull = this.gullState(view, st.crowd);
     const calm = Math.floor(this.t * 2.5) % 2;
-    if (sc.near < 0.08 && !party) return g.drawImage(this.stadium.frames[calm], 0, 0);
+    if (sc.near < 0.08 && winT < 0 && this.olaT < 0 && !gull) return g.drawImage(st.frames[calm], 0, 0);
+
     const t = this.t;
-    this.stadium.compose(g, (p) => {
-      // la emoción es más fuerte cerca de donde está la acción; en el festejo salta todo el estadio
+    const olaX = this.olaT * 200 - 30; // la ola cruza de izquierda a derecha
+    const side = (p) => (p.x < W / 2 ? 0 : 1);
+    st.compose(g, (p) => {
+      // el que se quedó sin pancho protesta con los brazos arriba
+      if (gull && p === gull.victim && gull.u > 0.4) return [Math.floor(t * 8) % 2 === 0, 0];
+      // la ola: una franja de gente que se para y salta
+      if (this.olaT >= 0 && Math.abs(p.x - olaX) < 16) return [true, Math.abs(p.x - olaX) < 8 ? 3 : 1];
+      // festejo: la tribuna se pone de pie en ola desde el centro (en equipos, solo la mitad del que ganó)
+      if (winT >= 0 && (!teams || this.winTeam < 0 || side(p) === this.winTeam) && winT * 170 > Math.abs(p.x - W / 2)) {
+        return [true, Math.round(Math.abs(Math.sin(t * 9 + p.ph)) * 2)];
+      }
+      // el pancho está por entrar: la gente cercana se agita
       const dx = (p.x - sc.x) / 120;
-      const lvl = Math.max(party, sc.near * Math.exp(-dx * dx));
+      const lvl = sc.near * Math.exp(-dx * dx);
       if (lvl < 0.15) return [p.up[calm], 0];
-      const fast = Math.floor(t * 6 + p.ph) % 2 === 0;
-      const up = lvl > 0.4 || fast;
+      const up = lvl > 0.4 || Math.floor(t * 6 + p.ph) % 2 === 0;
       const dy = lvl > 0.5 ? Math.round(Math.abs(Math.sin(t * 9 + p.ph)) * 2 * lvl) : 0;
       return [up, dy];
     });
+    if (gull) this.drawGull(gull);
+  }
+
+  // Gaviota de fondo (sorpresa 'g'): baja en picada sobre alguien de la tribuna, le saca el pancho y se va.
+  gullState(view, crowd) {
+    const sp = view.special;
+    if (!sp || sp[0] !== 'g') return (this.gull = null);
+    const [, u, dir, x] = sp;
+    if (!this.gull || this.gull.x !== x) {
+      // la víctima: alguien de la mitad de la tribuna, cerca de x
+      let victim = crowd[0];
+      for (const p of crowd) if (p.y > 90 && p.y < 150 && Math.abs(p.x - x) < Math.abs(victim.x - x)) victim = p;
+      this.gull = { x, victim };
+    }
+    this.gull.u = u;
+    this.gull.dir = dir;
+    return this.gull;
+  }
+
+  drawGull({ u, dir, victim }) {
+    const g = this.g;
+    const vx = victim.x + 1;
+    const vy = victim.y - 6;
+    // el pancho de la víctima (lo tiene levantado hasta que llega la gaviota)
+    const grab = 0.4;
+    let gx;
+    let gy;
+    if (u < grab) {
+      const k = u / grab;
+      gx = vx - dir * (1 - k) * 220;
+      gy = vy - (1 - k) * (1 - k) * 90; // baja en curva
+    } else {
+      const k = (u - grab) / (1 - grab);
+      gx = vx + dir * k * 260;
+      gy = vy - k * k * 140 - k * 20; // sube y se va
+    }
+    const mini = (x, y) => {
+      g.fillStyle = '#5a3218';
+      g.fillRect(x - 4, y - 1, 9, 4);
+      g.fillStyle = '#e8a052';
+      g.fillRect(x - 3, y + 1, 7, 2);
+      g.fillStyle = '#d9473f';
+      g.fillRect(x - 3, y, 7, 1);
+    };
+    if (u < grab) mini(vx, vy - 2);
+    else mini(Math.round(gx), Math.round(gy) + 5);
+    // gaviota en pixel art: alas en V que aletean, pico naranja; mira hacia donde vuela
+    const frame = GULL[Math.floor(this.t * 9) % 2];
+    const x0 = Math.round(gx) - 6;
+    const y0 = Math.round(gy) - 2;
+    for (let row = 0; row < frame.length; row++) {
+      for (let col = 0; col < 13; col++) {
+        const c = frame[row][dir > 0 ? col : 12 - col];
+        if (c === '.') continue;
+        g.fillStyle = GULL_COLORS[c];
+        g.fillRect(x0 + col, y0 + row, 1, 1);
+      }
+    }
+  }
+
+  // Viento (sorpresa 'w'): rayitas de aire que cruzan la cancha y un cartel con la dirección
+  drawWind(view) {
+    const sp = view.special;
+    if (!sp || sp[0] !== 'w') return;
+    const g = this.g;
+    const [, u, dir] = sp;
+    const k = Math.sin(Math.PI * u);
+    for (let i = 0; i < 22; i++) {
+      const y = 40 + ((i * 37) % 140);
+      const len = 6 + (i % 4) * 3;
+      const sp2 = 140 + (i % 5) * 30;
+      const x = ((((i * 53 + this.t * sp2 * dir) % (W + 40)) + W + 40) % (W + 40)) - 20;
+      g.fillStyle = `rgba(230,240,255,${(0.18 + 0.25 * k).toFixed(2)})`;
+      g.fillRect(Math.round(x), y, len, 1);
+    }
+    if (Math.floor(this.t * 3) % 3) {
+      const label = dir > 0 ? t('cvWind') + ' >>' : '<< ' + t('cvWind');
+      drawText(g, label, W / 2, 30, '#bfe3ff', { align: 'center', outline: '#0c0b14' });
+    }
+  }
+
+  // Aderezo: cuando entra el pancho, cae un chorro en zigzag sobre la salchicha (queda en la imagen para compartir).
+  // Todos juntos: ketchup y mostaza cruzados. Equipos: el color del que ganó.
+  drawSauce(view) {
+    if (view.phase !== 'end' || !view.result?.win || this.winT < 0) return;
+    const team = view.result.team;
+    const bun = view.bodies.find((b) => b.kind === 0 && b.team === team);
+    if (!bun) return;
+    const g = this.g;
+    const prog = Math.max(0, Math.min(1, (this.winT - 0.4) / 1.1));
+    if (!prog) return;
+    const KET = ['#ff2d2d', '#4a0a0c', 0];
+    const MOS = ['#ffd21f', '#5a3f05', 3.5];
+    const sauces = team === 1 ? [[...MOS.slice(0, 2), 0]] : team === 0 ? [KET] : [KET, MOS];
+    const top = SAUSAGE_REST_Y - 6; // borde de arriba de la salchicha, en coordenadas del pan
+    const x0 = -28;
+    const x1 = x0 + Math.round(56 * prog);
+    g.save();
+    g.translate(Math.round(bun.x), Math.round(bun.y));
+    g.rotate(bun.a);
+    for (const [col, dark, ph] of sauces) {
+      for (let x = x0; x <= x1; x++) {
+        const tri = Math.abs((((x + ph) % 7) + 7) % 7 - 3.5) - 1.75; // zigzag de ±1,75 px
+        const y = Math.round(top + tri);
+        // trazo de 2 px con borde oscuro arriba y abajo (si no, el ketchup se pierde sobre la salchicha)
+        g.fillStyle = dark;
+        g.fillRect(x, y - 1, 1, 4);
+        g.fillStyle = col;
+        g.fillRect(x, y, 1, 2);
+        if ((x + 40) % 6 === 0) {
+          g.fillStyle = 'rgba(255,255,255,0.75)'; // brillo de la salsa
+          g.fillRect(x, y, 1, 1);
+        }
+      }
+      // el chorro que va cayendo mientras se dibuja
+      if (prog < 1) {
+        g.fillStyle = col;
+        g.fillRect(x1, top - 40, 1, 40);
+      }
+    }
+    g.restore();
   }
 
   draw(view, dt) {
@@ -461,6 +622,8 @@ export class Renderer {
     for (const b of view.bodies) if (b.kind === 0) drawBody(b, this.spr[b.team].back, BUN);
     for (const b of view.bodies) if (b.kind === 1) drawBody(b, this.spr[b.team].saus, SAUS);
     for (const b of view.bodies) if (b.kind === 0) drawBody(b, this.spr[b.team].front, BUN);
+    this.drawSauce(view);
+    this.drawWind(view);
 
     // jugadores (el propio al final para que se vea arriba)
     const players = [...view.players].sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0));
