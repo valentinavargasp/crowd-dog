@@ -212,7 +212,9 @@ export function closeShare() {
 }
 
 $('#btnShareClose').onclick = closeShare;
-$('#shareModal').onclick = (e) => e.target.id === 'shareModal' && closeShare();
+$('#shareModal').addEventListener('click', (e) => {
+  if (e.target.id === 'shareModal') closeShare();
+});
 
 // ---------- celular ----------
 // Menú de compartir del sistema. Si el anterior todavía no terminó (pasa al volver de otra app en algunos

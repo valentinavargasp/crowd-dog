@@ -1377,3 +1377,31 @@ body.in-game .dpad {
     animation: none;
   }
 }
+
+/* ---------- gestos del celular ----------
+   Es un juego, no un documento: mantener el dedo apretado no selecciona texto ni abre el menú
+   "Copiar / Buscar". Excepciones: los campos de texto, el link de la sala (para copiarlo a mano) y la
+   imagen del resultado (en el iPhone, mantenerla apretada ofrece "Guardar imagen"). */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+input,
+textarea,
+.room-link {
+  -webkit-user-select: text;
+  user-select: text;
+}
+#shareImg {
+  -webkit-touch-callout: default;
+}
+/* sin zoom por doble toque en botones y menús (el pellizco para agrandar sigue funcionando) */
+html {
+  touch-action: manipulation;
+}
+/* mientras jugás, deslizar no recarga la página ni la hace rebotar */
+body.in-game {
+  overscroll-behavior: none;
+}
