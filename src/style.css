@@ -1181,7 +1181,8 @@ input:focus-visible {
 }
 
 /* mientras se sube la imagen del resultado (menos de un segundo) */
-.share-nets.wait .btn.net {
+.share-box.wait .btn.net,
+.share-box.wait #btnShareNative {
   opacity: 0.55;
   cursor: progress;
 }

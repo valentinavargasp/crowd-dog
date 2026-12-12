@@ -5,6 +5,9 @@
   "main": "./worker/index.js",
   "compatibility_date": "2026-12-01",
   // Dominio propio. Cloudflare crea solo el registro DNS y el certificado al publicar.
+  // Con dominio propio Cloudflare apaga la dirección workers.dev si no se dice lo contrario: la dejamos
+  // prendida para que los links viejos sigan andando (el Worker los manda a crowddog.app).
+  "workers_dev": true,
   "routes": [
     { "pattern": "crowddog.app", "custom_domain": true },
     { "pattern": "www.crowddog.app", "custom_domain": true }

@@ -126,7 +126,6 @@ export function makeStory(gameCanvas, { big, sub, cta, color = '#ffe36b', focusX
 let current = null;
 
 const toBlob = (c) => new Promise((r) => c.toBlob(r, 'image/png'));
-const PASTE = /Mac|iP/.test(navigator.platform) ? '⌘V' : 'Ctrl+V';
 
 export async function openShare(gameCanvas, stats) {
   const style = { big: stats.big, sub: stats.players, cta: stats.cta, color: stats.win ? '#ffe36b' : '#ff6b5e' };
@@ -154,6 +153,7 @@ export async function openShare(gameCanvas, stats) {
   $('#shareMobile').classList.toggle('hidden', !mobile);
   $('#shareDesktop').classList.toggle('hidden', mobile);
   setLinks(mine);
+  $('#btnShareNativeDesk').classList.toggle('hidden', mobile || !navigator.canShare?.({ files: [mine.post.file] }));
   showImage('post');
   setHint('');
   $('#shareModal').classList.remove('hidden');
@@ -162,7 +162,7 @@ export async function openShare(gameCanvas, stats) {
 
 // sube la imagen del post; mientras tanto los botones usan el link del juego
 async function uploadShot(mine) {
-  $('#shareDesktop').classList.add('wait');
+  $('.share-box').classList.add('wait');
   try {
     const q = new URLSearchParams({ t: mine.stats.text, l: getLang() });
     const res = await fetch('/api/shot?' + q, { method: 'POST', body: mine.post.blob, headers: { 'content-type': 'image/png' } });
@@ -174,15 +174,17 @@ async function uploadShot(mine) {
   }
   if (current === mine) {
     setLinks(mine);
-    $('#shareDesktop').classList.remove('wait');
+    $('.share-box').classList.remove('wait');
   }
 }
 
+const uploading = () => $('.share-box').classList.contains('wait');
+
 function setLinks(mine) {
   const text = encodeURIComponent(mine.full);
-  $('#shareWa').href = 'https://wa.me/?text=' + text; // abre la app de WhatsApp (o WhatsApp Web si no está)
+  $('#shareWa').href = 'https://wa.me/?text=' + text;
   // el editor de LinkedIn arma la vista previa con el primer link del texto
-  $('#shareIn').href = 'https://www.linkedin.com/feed/?shareActive=true&text=' + text;
+  $('#shareIn').href = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(mine.link);
   $('#shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(mine.stats.text) + '&url=' + encodeURIComponent(mine.link);
 }
 
@@ -212,7 +214,7 @@ $('#shareModal').onclick = (e) => e.target.id === 'shareModal' && closeShare();
 
 // ---------- celular ----------
 $('#btnShareNative').onclick = () => {
-  if (!current) return;
+  if (!current || uploading()) return;
   showImage('post');
   setHint('');
   navigator.share({ files: [current.post.file], text: current.full }).catch(() => {});
@@ -231,16 +233,25 @@ $('#shareIg').onclick = () => {
 };
 
 // ---------- compu ----------
-// El link abre la pestaña solo (así el navegador nunca la bloquea). La imagen llega como vista previa del
-// link; el texto también va en el link, y por las dudas queda copiado.
+// Links oficiales de cada red (no se puede adjuntar un archivo por link: la imagen llega como vista
+// previa del link del resultado, que la red arma leyendo sus etiquetas og:*).
+//  - WhatsApp: https://wa.me/?text=…  (WhatsApp elige si abre la app o WhatsApp Web)
+//  - LinkedIn: https://www.linkedin.com/sharing/share-offsite/?url=…  (solo acepta el link; el título de la
+//    tarjeta es el resultado, y la persona escribe su comentario)
+//  - X: https://twitter.com/intent/tweet?text=…&url=…
+// Mientras se sube la imagen (menos de un segundo) los botones esperan, así nunca se comparte el link viejo.
 for (const id of ['#shareWa', '#shareIn', '#shareX']) {
   $(id).addEventListener('click', (e) => {
-    if (!current) return;
-    if ($('#shareDesktop').classList.contains('wait')) return e.preventDefault(); // un segundo, subiendo la imagen
-    navigator.clipboard?.writeText(current.full).catch(() => {});
-    setHint(t('shareOpened', { app: e.currentTarget.dataset.app, paste: PASTE }));
+    if (!current || uploading()) e.preventDefault();
   });
 }
+
+// "Más opciones": el menú de compartir del sistema, con la imagen adjunta (Chrome y Safari en Mac/Windows)
+$('#btnShareNativeDesk').onclick = () => {
+  if (!current || uploading()) return;
+  showImage('post');
+  navigator.share({ files: [current.post.file], text: current.full }).catch(() => {});
+};
 
 $('#shareIgDesk').onclick = () => {
   if (!current) return;
