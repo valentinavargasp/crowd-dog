@@ -180,7 +180,7 @@ async function uploadShot(mine) {
 
 function setLinks(mine) {
   const text = encodeURIComponent(mine.full);
-  $('#shareWa').href = 'https://web.whatsapp.com/send?text=' + text;
+  $('#shareWa').href = 'https://wa.me/?text=' + text; // abre la app de WhatsApp (o WhatsApp Web si no está)
   // el editor de LinkedIn arma la vista previa con el primer link del texto
   $('#shareIn').href = 'https://www.linkedin.com/feed/?shareActive=true&text=' + text;
   $('#shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(mine.stats.text) + '&url=' + encodeURIComponent(mine.link);

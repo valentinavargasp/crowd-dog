@@ -5,7 +5,7 @@
   "description": "Juego multijugador en pixel art: toda la tribuna empuja una salchicha inflable hasta meterla en el pan.",
   "author": "valentinavargasp (https://github.com/valentinavargasp)",
   "license": "MIT",
-  "homepage": "https://crowd-dog.valengames.workers.dev",
+  "homepage": "https://crowddog.app",
   "type": "module",
   "scripts": {
     "dev": "vite",

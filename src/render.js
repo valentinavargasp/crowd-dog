@@ -464,9 +464,17 @@ export class Renderer {
       drawText(g, n > 0 ? String(n) : t('cvGo'), W / 2, 80, '#ffe36b', { scale: 8, align: 'center', outline: '#0c0b14' });
       const msg = view.mode === 'teams' ? t('cvGoalTeams') : t('cvGoalCoop');
       drawText(g, msg, W / 2, 130, '#fff', { scale: 1, align: 'center', outline: '#0c0b14' });
-      drawText(g, t('cvKeys'), W / 2, 140, '#9fb0ff', { align: 'center', outline: '#0c0b14' });
+      drawText(g, t(view.touch ? 'cvKeysTouch' : 'cvKeys'), W / 2, 140, '#9fb0ff', { align: 'center', outline: '#0c0b14' });
     } else if (view.phase === 'play' && view.timeLeft > view.time - 0.8) {
       drawText(g, t('cvGo'), W / 2, 80, '#ffe36b', { scale: 8, align: 'center', outline: '#0c0b14' });
+    }
+    // primera partida: los controles quedan a la vista los primeros segundos
+    if (view.tutorial && view.phase === 'play' && view.time - view.timeLeft < 8) {
+      const msg = t(view.touch ? 'cvKeysTouch' : 'cvKeys');
+      const tw = textWidth(msg, 1) + 12;
+      g.fillStyle = 'rgba(8,8,20,0.75)';
+      g.fillRect(Math.round(W / 2 - tw / 2), 31, Math.round(tw), 11);
+      drawText(g, msg, W / 2, 33, '#ffe36b', { align: 'center' });
     }
 
     if (view.phase === 'end' && view.result) {
@@ -488,17 +496,22 @@ export class Renderer {
         col = '#ffe36b';
       } else {
         title = t('cvFail');
-        sub = t('cvFailSub');
+        // en lugar de solo "se acabó el tiempo", qué tan cerca quedaron: eso es lo que hace pedir revancha
+        const c = r.close;
+        sub = c == null ? t('cvFailSub') : c >= 75 ? t('cvClose3') : c >= 40 ? t('cvClose2') : t('cvClose1');
         col = '#ff6b5e';
       }
-      const tw = Math.max(textWidth(title, 3), textWidth(sub, 1)) + 24;
+      const extra = view.record || '';
+      const h = extra ? 56 : 46;
+      const tw = Math.max(textWidth(title, 3), textWidth(sub, 1), textWidth(extra, 1)) + 24;
       g.fillStyle = 'rgba(8,8,20,0.8)';
-      g.fillRect(Math.round(W / 2 - tw / 2), 60, Math.round(tw), 46);
+      g.fillRect(Math.round(W / 2 - tw / 2), 60, Math.round(tw), h);
       g.fillStyle = col;
       g.fillRect(Math.round(W / 2 - tw / 2), 60, Math.round(tw), 2);
-      g.fillRect(Math.round(W / 2 - tw / 2), 104, Math.round(tw), 2);
+      g.fillRect(Math.round(W / 2 - tw / 2), 58 + h, Math.round(tw), 2);
       drawText(g, title, W / 2, 70, col, { scale: 3, align: 'center', outline: '#0c0b14' });
       drawText(g, sub, W / 2, 92, '#ffffff', { align: 'center' });
+      if (extra) drawText(g, extra, W / 2, 102, '#ffe36b', { align: 'center' });
     }
   }
 }

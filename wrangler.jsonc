@@ -4,9 +4,14 @@
   "name": "crowd-dog",
   "main": "./worker/index.js",
   "compatibility_date": "2026-12-01",
-  // Van directo al Worker: /ws/* (conexión del juego), /api/* y /r/* (imágenes de resultados para compartir).
-  // El resto son archivos de la página.
-  "assets": { "run_worker_first": ["/ws/*", "/api/*", "/r/*"] },
+  // Dominio propio. Cloudflare crea solo el registro DNS y el certificado al publicar.
+  "routes": [
+    { "pattern": "crowddog.app", "custom_domain": true },
+    { "pattern": "www.crowddog.app", "custom_domain": true }
+  ],
+  // Van directo al Worker: "/" (para mandar la dirección vieja y www al dominio nuevo), /ws/* (conexión del
+  // juego), /api/* y /r/* (imágenes de resultados para compartir). El resto son archivos de la página.
+  "assets": { "binding": "ASSETS", "run_worker_first": ["/", "/ws/*", "/api/*", "/r/*"] },
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "Room" },

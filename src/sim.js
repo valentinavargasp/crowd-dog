@@ -183,7 +183,7 @@ export class Game {
     const bun = makeBody(0, team, bunX, bunY, 0.15 * (Math.random() - 0.5));
     const saus = makeBody(1, team, sausX, sausY, 0.6 * (Math.random() - 0.5) + 0.35);
     this.bodies.push(bun, saus);
-    this.pairs.push({ team, bun, saus, hold: 0, done: false });
+    this.pairs.push({ team, bun, saus, hold: 0, done: false, d0: Math.hypot(sausX - bunX, sausY - bunY), best: Infinity });
   }
 
   addPlayer(pl, frac = Math.random()) {
@@ -356,7 +356,7 @@ export class Game {
       this.timeLeft -= dt;
       if (this.phase === 'play' && this.timeLeft <= 0) {
         this.timeLeft = 0;
-        this.finish({ win: false, team: -1 });
+        this.finish({ win: false, team: -1, close: this.closeness() });
       }
     }
   }
@@ -403,6 +403,7 @@ export class Game {
       const lx = dx * c - dy * sn;
       const ly = dx * sn + dy * c;
       const da = angleDiffModPi(s.a - b.a);
+      pr.best = Math.min(pr.best, Math.hypot(dx, dy)); // lo más cerca que estuvieron (para el cartel del final)
       const ok = Math.abs(lx) < 20 && ly > -18 && ly < -2 && Math.abs(da) < 0.45;
       if (ok) pr.hold += dt;
       else pr.hold = Math.max(0, pr.hold - dt * 2);
@@ -418,6 +419,16 @@ export class Game {
         return;
       }
     }
+  }
+
+  // 0 a 100: cuánto se acercó la salchicha al pan en toda la partida (el mejor par, si hay equipos)
+  closeness() {
+    let best = 0;
+    for (const pr of this.pairs) {
+      const c = (pr.d0 - pr.best) / Math.max(1, pr.d0 - 10); // a ~10 de distancia ya está casi adentro
+      best = Math.max(best, c);
+    }
+    return Math.round(Math.max(0, Math.min(1, best)) * 100);
   }
 
   finish(result) {

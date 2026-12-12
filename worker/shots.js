@@ -56,6 +56,8 @@ export async function handleShots(req, env) {
   const html = `<!doctype html><html lang="${shot.lang}"><head><meta charset="utf-8">
 <title>${esc(title)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${url.origin}/r/${m[1]}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Crowd Dog">
 <meta property="og:url" content="${url.origin}/r/${m[1]}">

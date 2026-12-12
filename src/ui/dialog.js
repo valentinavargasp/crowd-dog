@@ -3,14 +3,20 @@
 const $ = (s) => document.querySelector(s);
 let resolver = null;
 
-export function ask({ title, text = '', ok, cancel }) {
+// primary: 'cancel' (por defecto, para acciones que conviene pensar, como salir) u 'ok' (cuando sí es lo recomendado)
+export function ask({ title, text = '', ok, cancel, primary = 'cancel' }) {
   $('#dlgTitle').textContent = title;
   $('#dlgText').textContent = text;
   $('#dlgText').classList.toggle('hidden', !text);
   $('#dlgOk').textContent = ok;
   $('#dlgCancel').textContent = cancel;
+  const main = primary === 'ok' ? $('#dlgOk') : $('#dlgCancel');
+  const other = primary === 'ok' ? $('#dlgCancel') : $('#dlgOk');
+  main.classList.remove('ghost');
+  other.classList.add('ghost');
+  main.parentElement.prepend(main); // la opción destacada, primera
   $('#dialog').classList.remove('hidden');
-  $('#dlgCancel').focus(); // la opción segura queda elegida: Enter no te saca por error
+  main.focus(); // Enter elige la opción destacada (en salir, la segura: no te saca por error)
   return new Promise((res) => (resolver = res));
 }
 

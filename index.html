@@ -138,8 +138,8 @@
         <button id="btnStart" class="btn big go" data-i18n="play">¡A JUGAR!</button>
         <p class="small keys" data-i18n="keys"></p>
 
-        <div class="panel cam-panel">
-          <div class="label" data-i18n="camTitle"></div>
+        <details id="camPanel" class="panel cam-panel">
+          <summary class="label" data-i18n="camTitle"></summary>
           <div class="cam-row">
             <canvas class="cam-preview" width="160" height="120"></canvas>
             <div class="cam-side">
@@ -152,7 +152,8 @@
               <p class="tiny" data-i18n="camPrivacy"></p>
             </div>
           </div>
-        </div>
+        </details>
+        <div class="credits-slot"></div>
       </section>
 
       <!-- JUEGO -->
@@ -166,15 +167,15 @@
               <button class="btn ghost cam-center" data-i18n="camCenter"></button>
             </div>
           </div>
-          <span id="gameInfo" class="small"></span>
+          <div class="credits-slot compact"></div>
           <div class="row wrap end-actions">
             <span id="waitAdmin" class="small blink hidden" data-i18n="waitHostEnd">ESPERANDO AL ADMIN...</span>
             <button id="btnAgain" class="btn go hidden" data-i18n="again">🔁 REVANCHA</button>
             <button id="btnShare" class="btn hidden" data-i18n="share">📤 COMPARTIR</button>
             <button id="btnBack" class="btn ghost hidden" data-i18n="backLobby">VOLVER AL LOBBY</button>
             <button id="btnExit" class="btn ghost exit" data-i18n="leaveGame">✕ SALIR</button>
-            <button class="btn ghost cam-toggle icon" title="🎥">🎥</button>
-            <button id="btnMute" class="btn ghost icon" title="🔊">🔊</button>
+            <button class="btn ghost cam-toggle icon"><span class="ico" aria-hidden="true">🎥</span><span class="lbl" data-i18n="camShort">CÁMARA</span></button>
+            <button id="btnMute" class="btn ghost icon"><span class="ico" aria-hidden="true">🔊</span><span class="lbl" data-i18n="sound">SONIDO</span></button>
             <button id="btnFull" class="btn ghost icon hidden" data-i18n-title="fullscreen">⛶</button>
           </div>
         </div>

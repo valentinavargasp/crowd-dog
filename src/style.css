@@ -1185,3 +1185,72 @@ input:focus-visible {
   opacity: 0.55;
   cursor: progress;
 }
+
+/* =========================================================
+   USABILIDAD: créditos en todas las pantallas, íconos con nombre, cámara plegable
+   ========================================================= */
+.credits.compact {
+  margin-top: 0;
+  justify-content: flex-start;
+  font-size: 8px;
+}
+.credits.compact .priv {
+  display: none;
+}
+#lobby .credits {
+  margin-top: 8px;
+}
+
+/* íconos de la barra del juego con su nombre al lado (en la compu) */
+.game-bar .btn.icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.game-bar .btn.icon .lbl {
+  font-size: 9px;
+}
+@media (pointer: coarse) {
+  .game-bar .btn.icon .lbl {
+    display: none;
+  }
+}
+/* celular horizontal jugando: nada de créditos, la cancha ocupa todo */
+@media (pointer: coarse) and (orientation: landscape) {
+  body.in-game .game-bar .credits {
+    display: none;
+  }
+}
+
+/* cámara en el lobby: una línea que se abre al tocarla */
+details.cam-panel > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+details.cam-panel > summary::-webkit-details-marker {
+  display: none;
+}
+details.cam-panel > summary::after {
+  content: '▸';
+  margin-left: auto;
+  color: var(--muted);
+}
+details.cam-panel[open] > summary::after {
+  content: '▾';
+}
+details.cam-panel:not([open]) {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+details.cam-panel[open] > summary {
+  margin-bottom: 12px;
+}
+/* en pantallas táctiles no hay teclado: los controles se explican dentro del juego */
+@media (pointer: coarse) {
+  #lobby .keys {
+    display: none;
+  }
+}

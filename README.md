@@ -7,7 +7,7 @@
 Juego multijugador en pixel art para jugar en equipo desde el navegador.
 Entre todos tienen que empujar una salchicha inflable gigante hasta meterla en el pan antes de que se acabe el tiempo.
 
-[**▶ Jugar ahora**](https://crowd-dog.valengames.workers.dev)
+[**▶ Jugar ahora**](https://crowddog.app)
 
 <img src=".github/media/gameplay.gif" alt="Partida de Crowd Dog: los jugadores empujan el pan y la salchicha hasta armar el pancho" width="768" />
 

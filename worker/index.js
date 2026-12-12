@@ -18,9 +18,19 @@ const END_LINGER = 5; // segundos que sigue la simulación después del final (f
 const MAX_MSGS_PER_SEC = 40; // anti-spam por jugador
 const AWAY_GRACE = 30000; // ms que se guarda el lugar de alguien que se desconectó sin avisar (celular que cambia de red)
 
+// La dirección del juego es crowddog.app. Los links viejos (crowd-dog….workers.dev) y www llevan ahí,
+// así todo lo que se comparte usa el dominio propio (LinkedIn no arma vistas previas de workers.dev).
+const HOME = 'crowddog.app';
+const isOldHost = (h) => h.endsWith('.workers.dev') || h === 'www.' + HOME;
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    // el juego ya abierto en la dirección vieja sigue conectándose (/ws); el resto se muda
+    if (isOldHost(url.hostname) && !url.pathname.startsWith('/ws/')) {
+      return Response.redirect(`https://${HOME}${url.pathname}${url.search}`, 301);
+    }
+    if (url.pathname === '/') return env.ASSETS.fetch(req);
     const m = url.pathname.match(CODE_RE);
     if (!m) return (await handleShots(req, env)) || new Response('Not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });

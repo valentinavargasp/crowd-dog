@@ -36,6 +36,8 @@ const S = {
   resultKey: null,
   lastTick: null,
   leaving: false,
+  best: {}, // mejor tiempo de cada sala (para el cartel de récord)
+  record: '',
 };
 
 if (import.meta.env.DEV) window.__pancho = S; // para depurar desde la consola
@@ -48,6 +50,11 @@ const renderer = new Renderer(frameCanvas);
 const display = new Display($('#cv'));
 if (import.meta.env.DEV) Object.assign(window, { __display: display, __renderer: renderer });
 drawLogo($('#logo'));
+for (const slot of $$('.credits-slot')) {
+  const c = $('#home .credits').cloneNode(true);
+  c.classList.toggle('compact', slot.classList.contains('compact'));
+  slot.replaceWith(c);
+}
 const backdrop = startBackdrop($('#homeBg'));
 document.body.classList.add('on-home');
 backdrop.run(true);
@@ -276,8 +283,14 @@ $('#btnShuffle').onclick = () => send({ t: 'shuffle' });
 $('#btnAddBot').onclick = () => send({ t: 'bot', d: 1 });
 $('#btnRemoveBot').onclick = () => send({ t: 'bot', d: -1 });
 $('#btnLock').onclick = () => send({ t: 'lock', v: !S.lobby.locked });
-$('#btnStart').onclick = () => {
+$('#btnStart').onclick = async () => {
   unlockAudio();
+  const list = Object.values(S.lobby.players);
+  const alone = list.filter((p) => !p.bot).length === 1 && !list.some((p) => p.bot);
+  if (alone) {
+    const bots = await ask({ title: t('aloneTitle'), text: t('aloneText'), ok: t('aloneBots'), cancel: t('aloneSolo'), primary: 'ok' });
+    if (bots) for (let i = 0; i < 3; i++) send({ t: 'bot', d: 1 });
+  }
   send({ t: 'start' });
 };
 $('#btnAgain').onclick = () => {
@@ -287,7 +300,12 @@ $('#btnAgain').onclick = () => {
 $('#btnBack').onclick = () => send({ t: 'lobby' });
 $('#btnLeave').onclick = () => goHome();
 $('#btnExit').onclick = () => confirmExit();
-$('#btnMute').onclick = () => ($('#btnMute').textContent = toggleMute() ? '🔇' : '🔊');
+function setMuteBtn(muted) {
+  $('#btnMute .ico').textContent = muted ? '🔇' : '🔊';
+  $('#btnMute').title = t(muted ? 'soundOn' : 'soundOff');
+  $('#btnMute').setAttribute('aria-label', $('#btnMute').title);
+}
+$('#btnMute').onclick = () => setMuteBtn(toggleMute());
 $('#btnShare').onclick = () => {
   const v = buildView();
   if (v?.result) openShare(renderer.c, shareStats(v));
@@ -499,6 +517,8 @@ function buildView() {
   return {
     mode: s.m, phase: s.ph, time: S.lobby.time, timeLeft: s.tl, countdown: s.cd, result: s.r, gid: s.g,
     tutorial: !localStorage.getItem('pancho-tut'),
+    touch: matchMedia('(pointer: coarse)').matches,
+    record: s.ph === 'end' ? S.record : '',
     bodies: S.cv.bodies, players,
   };
 }
@@ -526,6 +546,13 @@ function watchView(v) {
     const mine = playerInfo(S.myPid).team;
     const iWon = v.result.win && (v.mode !== 'teams' || v.result.team === mine);
     renderer.celebrate(v.result.win, v.result.team);
+    S.record = '';
+    if (v.result.win && v.mode !== 'teams') {
+      const secs = Math.round((v.time - v.timeLeft) * 10) / 10;
+      const prev = S.best[S.room];
+      if (prev != null) S.record = secs < prev ? t('cvRecordNew') : t('cvRecord', { t: prev.toFixed(1) });
+      S.best[S.room] = Math.min(prev ?? Infinity, secs);
+    }
     if (!v.result.win) display.thud();
     if (iWon) {
       sfx.win();
@@ -550,10 +577,8 @@ function watchView(v) {
   $('#btnBack').classList.toggle('hidden', !(admin && ended));
   $('#btnBack').textContent = S.lobby.quick ? t('invite') : t('backLobby');
   $('#waitAdmin').classList.toggle('hidden', !(ended && !admin));
-  $('#btnExit').textContent = ended ? t('leaveEnd') : t('leaveGame');
-  let info = `${t('room')} ${S.room}`;
-  if (S.lobby.quick) info += ' · ' + t('botsNote');
-  $('#gameInfo').textContent = info;
+  // al final, el admin vuelve al lobby (ahí está SALIR); el invitado no decide eso, así que mantiene SALIR
+  $('#btnExit').classList.toggle('hidden', admin && ended);
 }
 
 function shareStats(v) {
@@ -590,8 +615,11 @@ cam.previews = $$('.cam-preview');
 cam.onChange = () => {
   const st = cam.status.split(' ').map((k) => t('camSt_' + k)).join(' ');
   for (const el of $$('.cam-status')) el.textContent = st;
+  if (cam.active || cam.loading) $('#camPanel').open = true;
   for (const b of $$('.cam-toggle')) {
     b.classList.toggle('on', cam.active);
+    b.title = cam.active ? t('camOff') : t('camOn');
+    b.setAttribute('aria-label', b.title);
     if (!b.classList.contains('icon')) b.textContent = cam.active ? t('camOff') : cam.loading ? t('camLoadingBtn') : t('camOn');
   }
   for (const b of $$('.cam-center')) b.classList.toggle('hidden', !cam.active);
@@ -631,6 +659,7 @@ function frame() {
 requestAnimationFrame(frame);
 
 refreshTexts();
+setMuteBtn(false);
 
 // arranque automático (útil para probar: ?crear=ABCDE o ?sala=ABCDE&auto=1)
 const autoCode = (params.get('crear') || params.get('sala') || '').toUpperCase();
