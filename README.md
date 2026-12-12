@@ -45,7 +45,7 @@ En celulares y tablets aparecen botones táctiles.
 - **Modo cámara:** detecta el cuerpo con la webcam ([MediaPipe Pose](https://developers.google.com/mediapipe/solutions/vision/pose_landmarker)). El video se procesa en la compu de cada jugador y nunca se envía.
 - **Admin de sala:** elige el modo y el tiempo, suma bots, expulsa jugadores y puede cerrar la sala. Si el admin se va, el rol pasa a otro jugador y la partida sigue.
 - **Filtro de nombres:** reemplaza malas palabras en español e inglés, incluso escritas con trucos.
-- **Compartir el resultado:** al final se generan dos imágenes con el tiempo logrado: post horizontal (WhatsApp, LinkedIn, X) e historia vertical 9:16 (Instagram, WhatsApp Estados, TikTok). En la compu, la imagen se copia sola para pegarla en el mensaje; en el celular, se comparte directo desde el menú del teléfono.
+- **Compartir el resultado:** al final se generan dos imágenes con el tiempo logrado: post horizontal (WhatsApp, LinkedIn, X) e historia vertical 9:16 (Instagram, WhatsApp Estados, TikTok). Cada resultado tiene su propio link (`/r/ID`) cuya vista previa es la imagen de esa partida, así WhatsApp, LinkedIn y X la muestran solos; en el celular, además, se adjunta directo desde el menú del teléfono.
 - **Español e inglés**, con detección automática del idioma.
 - **Tribuna con vida:** si alguien pasa 3 segundos sin tocar nada, su muñeco se pone a tomar gaseosa (y todos lo ven). Al ganar, los ganadores se quedan saltando y agitando los brazos, con sonido de estadio: un grito de festejo de estadio. Al terminar, todo queda quieto y prolijo: el pancho ganador sube al centro como un trofeo.
 - **Efectos retro con WebGL:** pantalla de TV vieja (bordes curvos, líneas y brillo), sacudón y colores separados en cada golpe, y una onda expansiva con destello cuando se arma el pancho. Respetan la opción de "reducir movimiento" del sistema. Si la compu no tiene WebGL, el juego se ve igual sin efectos.
@@ -140,6 +140,7 @@ Compila la página y la sube a Cloudflare Workers junto con el servidor de salas
 │   └── shared.js       Constantes compartidas con el servidor
 ├── worker/
 │   ├── index.js        Servidor: conexiones y salas (Durable Objects)
+│   ├── shots.js        Imágenes de resultados compartidos y su página /r/ID
 │   └── names.js        Limpieza y filtro de nombres
 ├── public/
 │   ├── og.png          Imagen de la vista previa del link
@@ -167,7 +168,7 @@ Compila la página y la sube a Cloudflare Workers junto con el servidor de salas
 ## Privacidad
 
 - **Cámara:** es opcional. La imagen se procesa en el navegador de cada jugador y nunca sale de su compu. Por la red solo viajan los controles (izquierda, derecha, saltar).
-- **Datos:** el juego no tiene cuentas ni guarda datos personales. Del lado del servidor solo existe el nombre que cada uno elige, mientras la sala está abierta.
+- **Datos:** el juego no tiene cuentas ni guarda datos personales. Del lado del servidor solo existe el nombre que cada uno elige, mientras la sala está abierta, y la imagen de los resultados que se comparten (se borra sola a los 90 días).
 - En el navegador quedan guardados el idioma elegido y un identificador anónimo, que sirve para que una persona expulsada no vuelva a entrar a la misma sala.
 - El detalle completo está en la [página de privacidad](public/privacidad.html), que también se ve desde el juego.
 

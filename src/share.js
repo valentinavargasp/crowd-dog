@@ -6,7 +6,7 @@ import { CREDIT_TEXT } from './shared.js';
 
 const HEART = { '♥': '#e23b3b' };
 import { drawLogo } from './render.js';
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const BG = '#0b0e24';
@@ -119,10 +119,10 @@ export function makeStory(gameCanvas, { big, sub, cta, color = '#ffe36b', focusX
 }
 
 // ---------- modal ----------
-// Celular: un botón grande que abre el menú del teléfono con la imagen y el texto (ahí están WhatsApp,
-// LinkedIn, Instagram, etc.) y uno aparte para la historia de Instagram (imagen vertical).
-// Compu: botones por red. Las redes solo aceptan texto por link, así que al tocar una copiamos la imagen
-// para pegarla (y si el navegador no deja, la descargamos).
+// Las redes no reciben imágenes por link: muestran la vista previa de la página que compartís.
+// Por eso subimos la imagen del resultado y compartimos su página propia (/r/ID): en WhatsApp, LinkedIn
+// y X aparece la imagen de esta partida sola, y quien la toca entra al juego.
+// Celular: además, el menú del teléfono manda la imagen adjunta. Instagram tiene su botón (historia vertical).
 let current = null;
 
 const toBlob = (c) => new Promise((r) => c.toBlob(r, 'image/png'));
@@ -148,18 +148,42 @@ export async function openShare(gameCanvas, stats) {
     mine[k].url = URL.createObjectURL(blob);
   }
 
+  mine.link = stats.url;
+  mine.ready = uploadShot(mine);
   const mobile = isMobile() && !!navigator.canShare?.({ files: [mine.post.file] });
   $('#shareMobile').classList.toggle('hidden', !mobile);
   $('#shareDesktop').classList.toggle('hidden', mobile);
-  const text = encodeURIComponent(mine.full);
-  $('#shareWa').href = 'https://web.whatsapp.com/send?text=' + text;
-  // share-offsite solo acepta un link; el editor del feed acepta el texto completo
-  $('#shareIn').href = 'https://www.linkedin.com/feed/?shareActive=true&text=' + text;
-  $('#shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(stats.text) + '&url=' + encodeURIComponent(stats.url);
+  setLinks(mine);
   showImage('post');
   setHint('');
   $('#shareModal').classList.remove('hidden');
   (mobile ? $('#btnShareNative') : $('#btnShareClose')).focus();
+}
+
+// sube la imagen del post; mientras tanto los botones usan el link del juego
+async function uploadShot(mine) {
+  $('#shareDesktop').classList.add('wait');
+  try {
+    const q = new URLSearchParams({ t: mine.stats.text, l: getLang() });
+    const res = await fetch('/api/shot?' + q, { method: 'POST', body: mine.post.blob, headers: { 'content-type': 'image/png' } });
+    if (!res.ok) throw new Error(res.status);
+    mine.link = (await res.json()).url;
+    mine.full = `${mine.stats.text} ${mine.link}`;
+  } catch {
+    /* sin conexión o error del servidor: compartimos el link del juego (con la imagen general) */
+  }
+  if (current === mine) {
+    setLinks(mine);
+    $('#shareDesktop').classList.remove('wait');
+  }
+}
+
+function setLinks(mine) {
+  const text = encodeURIComponent(mine.full);
+  $('#shareWa').href = 'https://web.whatsapp.com/send?text=' + text;
+  // el editor de LinkedIn arma la vista previa con el primer link del texto
+  $('#shareIn').href = 'https://www.linkedin.com/feed/?shareActive=true&text=' + text;
+  $('#shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(mine.stats.text) + '&url=' + encodeURIComponent(mine.link);
 }
 
 function showImage(format) {
@@ -170,16 +194,6 @@ function showImage(format) {
 function setHint(text) {
   $('#shareHint').textContent = text;
   $('#shareHint').classList.toggle('hidden', !text);
-}
-
-// tiene que llamarse en el mismo toque (sin await antes) para que el navegador lo permita
-function copyImage(format = 'post') {
-  const blob = current?.[format]?.blob;
-  if (!blob || !window.ClipboardItem || !navigator.clipboard?.write) return Promise.resolve(false);
-  return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(
-    () => true,
-    () => false,
-  );
 }
 
 function download(format = 'post') {
@@ -203,6 +217,7 @@ $('#btnShareNative').onclick = () => {
   setHint('');
   navigator.share({ files: [current.post.file], text: current.full }).catch(() => {});
 };
+// (si la subida todavía no terminó, el texto lleva el link del juego: el menú del teléfono no puede esperar)
 
 // Instagram no deja que una página abra la cámara de historias con una imagen: lo más directo es el
 // menú del teléfono con la imagen vertical sola (Instagram aparece ahí con la opción "Historia").
@@ -216,17 +231,14 @@ $('#shareIg').onclick = () => {
 };
 
 // ---------- compu ----------
-// Dejamos que el link abra la pestaña solo (así el navegador nunca la bloquea) y en el mismo clic copiamos la imagen.
+// El link abre la pestaña solo (así el navegador nunca la bloquea). La imagen llega como vista previa del
+// link; el texto también va en el link, y por las dudas queda copiado.
 for (const id of ['#shareWa', '#shareIn', '#shareX']) {
   $(id).addEventListener('click', (e) => {
     if (!current) return;
-    const app = e.currentTarget.dataset.app;
-    showImage('post');
-    copyImage().then((ok) => {
-      if (ok) return setHint(t('shareImgReady', { app, paste: PASTE }));
-      download();
-      setHint(t('shareImgDownloaded', { app }));
-    });
+    if ($('#shareDesktop').classList.contains('wait')) return e.preventDefault(); // un segundo, subiendo la imagen
+    navigator.clipboard?.writeText(current.full).catch(() => {});
+    setHint(t('shareOpened', { app: e.currentTarget.dataset.app, paste: PASTE }));
   });
 }
 

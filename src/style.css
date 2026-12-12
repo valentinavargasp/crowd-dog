@@ -1179,3 +1179,9 @@ input:focus-visible {
   #shareImg, #shareImg.story { max-height: 34vh; }
   .modal-box.share-box { gap: 8px; padding: 12px; }
 }
+
+/* mientras se sube la imagen del resultado (menos de un segundo) */
+.share-nets.wait .btn.net {
+  opacity: 0.55;
+  cursor: progress;
+}

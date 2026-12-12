@@ -7,6 +7,9 @@ import { DurableObject } from 'cloudflare:workers';
 import { Game } from '../src/sim.js';
 import { MAX_PLAYERS, CODE_LEN, CODE_CHARS, BOT_NAMES, randomLook } from '../src/shared.js';
 import { cleanName } from './names.js';
+import { handleShots } from './shots.js';
+
+export { Shot } from './shots.js';
 
 const CODE_RE = new RegExp(`^/ws/([${CODE_CHARS}]{${CODE_LEN}})$`);
 const STEP = 1 / 60;
@@ -19,7 +22,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const m = url.pathname.match(CODE_RE);
-    if (!m) return new Response('Not found', { status: 404 });
+    if (!m) return (await handleShots(req, env)) || new Response('Not found', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
     const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1]));
     return stub.fetch(req);
