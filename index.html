@@ -212,29 +212,28 @@
     </div>
 
     <!-- COMPARTIR -->
-    <div id="shareModal" class="modal hidden">
-      <div class="modal-box">
-        <h2 data-i18n="shareTitle">¡COMPARTÍ TU RESULTADO!</h2>
-        <div id="shareFormat" class="seg">
-          <button data-format="post" class="btn seg-btn on" data-i18n="sharePost"></button>
-          <button data-format="story" class="btn seg-btn" data-i18n="shareStory"></button>
-        </div>
+    <div id="shareModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <div class="modal-box share-box">
+        <button id="btnShareClose" class="btn ghost close-x" aria-label="Cerrar / Close">✕</button>
+        <h2 id="shareTitle" data-i18n="shareTitle">¡COMPARTÍ TU RESULTADO!</h2>
         <img id="shareImg" alt="" />
-        <div class="row wrap">
-          <a id="shareWa" class="btn ghost" target="_blank" rel="noopener">WhatsApp</a>
-          <button id="shareIg" class="btn ghost">Instagram</button>
-          <a id="shareIn" class="btn ghost" target="_blank" rel="noopener">LinkedIn</a>
-          <a id="shareX" class="btn ghost" target="_blank" rel="noopener">X</a>
+        <!-- celular: el menú del teléfono hace todo -->
+        <div id="shareMobile" class="share-actions hidden">
+          <button id="btnShareNative" class="btn big go block" data-i18n="shareNative">📤 COMPARTIR</button>
+          <button id="shareIg" class="btn block ig" data-i18n="shareIgStory">📸 HISTORIA DE INSTAGRAM</button>
         </div>
-        <p id="shareHint" class="share-hint hidden"></p>
-        <div class="row wrap">
-          <button id="btnShareNative" class="btn go hidden" data-i18n="shareNative"></button>
-          <button id="btnShareDownload" class="btn" data-i18n="shareDownload"></button>
-          <button id="btnShareCopyImg" class="btn" data-i18n="shareCopyImg"></button>
-          <button id="btnShareCopy" class="btn" data-i18n="shareCopy"></button>
+        <!-- compu: una red por botón -->
+        <div id="shareDesktop" class="share-actions share-nets hidden">
+          <a id="shareWa" class="btn net wa" data-app="WhatsApp" target="_blank" rel="noopener">WhatsApp</a>
+          <a id="shareIn" class="btn net in" data-app="LinkedIn" target="_blank" rel="noopener">LinkedIn</a>
+          <a id="shareX" class="btn net x" data-app="X" target="_blank" rel="noopener">X</a>
+          <button id="shareIgDesk" class="btn net ig">Instagram</button>
         </div>
-        <p id="shareText" class="share-text"></p>
-        <button id="btnShareClose" class="btn ghost" data-i18n="shareClose"></button>
+        <p id="shareHint" class="share-hint hidden" role="status"></p>
+        <div class="share-more">
+          <button id="btnShareDownload" class="link-btn" data-i18n="shareDownload">⬇ DESCARGAR IMAGEN</button>
+          <button id="btnShareCopy" class="link-btn" data-i18n="shareCopy">📋 COPIAR TEXTO</button>
+        </div>
       </div>
     </div>
 

@@ -1,8 +1,6 @@
 // Pantalla de compartir. Arma dos imágenes con la última escena del juego y el resultado:
 //  - post (1200x630), para WhatsApp, X y LinkedIn
 //  - historia (1080x1920), para Instagram, WhatsApp Estados y TikTok
-// Los links de las redes solo pueden llevar texto, así que antes de abrirlos copiamos la imagen
-// al portapapeles para que la persona la pegue. En el celular, el menú nativo comparte la imagen directo.
 import { drawText, textWidth } from './font.js';
 import { CREDIT_TEXT } from './shared.js';
 
@@ -121,54 +119,52 @@ export function makeStory(gameCanvas, { big, sub, cta, color = '#ffe36b', focusX
 }
 
 // ---------- modal ----------
+// Celular: un botón grande que abre el menú del teléfono con la imagen y el texto (ahí están WhatsApp,
+// LinkedIn, Instagram, etc.) y uno aparte para la historia de Instagram (imagen vertical).
+// Compu: botones por red. Las redes solo aceptan texto por link, así que al tocar una copiamos la imagen
+// para pegarla (y si el navegador no deja, la descargamos).
 let current = null;
 
 const toBlob = (c) => new Promise((r) => c.toBlob(r, 'image/png'));
+const PASTE = /Mac|iP/.test(navigator.platform) ? '⌘V' : 'Ctrl+V';
 
 export async function openShare(gameCanvas, stats) {
   const style = { big: stats.big, sub: stats.players, cta: stats.cta, color: stats.win ? '#ffe36b' : '#ff6b5e' };
-  const post = makeCard(gameCanvas, style);
-  const story = makeStory(gameCanvas, { ...style, focusX: stats.focusX, host: new URL(stats.url).host });
-  for (const k of ['post', 'story']) if (current?.[k]?.url) URL.revokeObjectURL(current[k].url);
-  current = {
+  const mine = {
     full: `${stats.text} ${stats.url}`,
     stats,
-    format: 'post',
-    post: { canvas: post, preview: post.toDataURL('image/png') },
-    story: { canvas: story, preview: story.toDataURL('image/png') },
+    post: { canvas: makeCard(gameCanvas, style) },
+    story: { canvas: makeStory(gameCanvas, { ...style, focusX: stats.focusX, host: new URL(stats.url).host }) },
   };
-
-  $('#shareText').textContent = current.full;
-  $('#shareWa').href = (isMobile() ? 'https://wa.me/?text=' : 'https://web.whatsapp.com/send?text=') + encodeURIComponent(current.full);
-  $('#shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(stats.text) + '&url=' + encodeURIComponent(stats.url);
-  $('#shareIn').href = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(stats.url);
-  setHint('');
-  setFormat('post');
-  $('#shareModal').classList.remove('hidden');
-
-  // los PNG para compartir se arman atrás; la vista previa ya se ve
-  const mine = current;
+  for (const k of ['post', 'story']) if (current?.[k]?.url) URL.revokeObjectURL(current[k].url);
+  current = mine;
+  // los PNG tienen que estar listos antes de mostrar los botones: el menú del celular solo se abre
+  // en el mismo toque, sin esperas
   for (const k of ['post', 'story']) {
     const blob = await toBlob(mine[k].canvas);
     if (current !== mine) return; // se abrió otro mientras tanto
     mine[k].blob = blob;
-    mine[k].file = new File([blob], k === 'story' ? 'pancho-historia.png' : 'pancho.png', { type: 'image/png' });
+    mine[k].file = new File([blob], k === 'story' ? 'crowd-dog-historia.png' : 'crowd-dog.png', { type: 'image/png' });
     mine[k].url = URL.createObjectURL(blob);
   }
-  updateNative();
+
+  const mobile = isMobile() && !!navigator.canShare?.({ files: [mine.post.file] });
+  $('#shareMobile').classList.toggle('hidden', !mobile);
+  $('#shareDesktop').classList.toggle('hidden', mobile);
+  const text = encodeURIComponent(mine.full);
+  $('#shareWa').href = 'https://web.whatsapp.com/send?text=' + text;
+  // share-offsite solo acepta un link; el editor del feed acepta el texto completo
+  $('#shareIn').href = 'https://www.linkedin.com/feed/?shareActive=true&text=' + text;
+  $('#shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(stats.text) + '&url=' + encodeURIComponent(stats.url);
+  showImage('post');
+  setHint('');
+  $('#shareModal').classList.remove('hidden');
+  (mobile ? $('#btnShareNative') : $('#btnShareClose')).focus();
 }
 
-function setFormat(format) {
-  current.format = format;
-  $('#shareImg').src = current[format].preview;
+function showImage(format) {
+  $('#shareImg').src = current[format].url;
   $('#shareImg').classList.toggle('story', format === 'story');
-  for (const b of document.querySelectorAll('#shareFormat [data-format]')) b.classList.toggle('on', b.dataset.format === format);
-  updateNative();
-}
-
-function updateNative() {
-  const f = current?.[current.format]?.file;
-  $('#btnShareNative').classList.toggle('hidden', !(f && navigator.canShare?.({ files: [f] })));
 }
 
 function setHint(text) {
@@ -176,32 +172,21 @@ function setHint(text) {
   $('#shareHint').classList.toggle('hidden', !text);
 }
 
-// copia la imagen del formato elegido; devuelve true si se pudo
-function copyImage(format = current.format) {
+// tiene que llamarse en el mismo toque (sin await antes) para que el navegador lo permita
+function copyImage(format = 'post') {
   const blob = current?.[format]?.blob;
   if (!blob || !window.ClipboardItem || !navigator.clipboard?.write) return Promise.resolve(false);
   return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(
     () => true,
-    () => false
+    () => false,
   );
 }
 
-function download(format = current.format) {
+function download(format = 'post') {
   const a = document.createElement('a');
-  a.href = current[format].url || current[format].preview;
-  a.download = format === 'story' ? 'pancho-historia.png' : 'pancho.png';
+  a.href = current[format].url;
+  a.download = current[format].file.name;
   a.click();
-}
-
-async function nativeShare(format, withText = true) {
-  const f = current?.[format]?.file;
-  if (!f || !navigator.canShare?.({ files: [f] })) return false;
-  try {
-    await navigator.share(withText ? { files: [f], text: current.full } : { files: [f] });
-  } catch {
-    /* la persona canceló */
-  }
-  return true;
 }
 
 export function closeShare() {
@@ -210,54 +195,62 @@ export function closeShare() {
 
 $('#btnShareClose').onclick = closeShare;
 $('#shareModal').onclick = (e) => e.target.id === 'shareModal' && closeShare();
-$('#shareFormat').onclick = (e) => {
-  const f = e.target.closest('[data-format]')?.dataset.format;
-  if (f && current) setFormat(f);
+
+// ---------- celular ----------
+$('#btnShareNative').onclick = () => {
+  if (!current) return;
+  showImage('post');
+  setHint('');
+  navigator.share({ files: [current.post.file], text: current.full }).catch(() => {});
 };
 
-$('#btnShareNative').onclick = () => current && nativeShare(current.format);
-$('#btnShareDownload').onclick = () => current && download();
-
-$('#btnShareCopyImg').onclick = async () => {
+// Instagram no deja que una página abra la cámara de historias con una imagen: lo más directo es el
+// menú del teléfono con la imagen vertical sola (Instagram aparece ahí con la opción "Historia").
+// El link queda copiado para sumarlo con el sticker de enlace.
+$('#shareIg').onclick = () => {
   if (!current) return;
-  setHint((await copyImage()) ? t('shareImgCopied') : t('shareNoClipboard'));
+  showImage('story');
+  navigator.clipboard?.writeText(current.stats.url).catch(() => {});
+  navigator.share({ files: [current.story.file] }).catch(() => {});
+  setHint(t('shareIgMobile'));
+};
+
+// ---------- compu ----------
+// Dejamos que el link abra la pestaña solo (así el navegador nunca la bloquea) y en el mismo clic copiamos la imagen.
+for (const id of ['#shareWa', '#shareIn', '#shareX']) {
+  $(id).addEventListener('click', (e) => {
+    if (!current) return;
+    const app = e.currentTarget.dataset.app;
+    showImage('post');
+    copyImage().then((ok) => {
+      if (ok) return setHint(t('shareImgReady', { app, paste: PASTE }));
+      download();
+      setHint(t('shareImgDownloaded', { app }));
+    });
+  });
+}
+
+$('#shareIgDesk').onclick = () => {
+  if (!current) return;
+  showImage('story');
+  download('story');
+  setHint(t('shareIgDesktop'));
+};
+
+// ---------- extras (los dos) ----------
+$('#btnShareDownload').onclick = () => {
+  if (!current) return;
+  const story = $('#shareImg').classList.contains('story');
+  download(story ? 'story' : 'post');
+  setHint(t('shareSaved'));
 };
 
 $('#btnShareCopy').onclick = async () => {
   if (!current) return;
-  const b = $('#btnShareCopy');
   try {
     await navigator.clipboard.writeText(current.full);
-    b.textContent = '✓';
+    setHint(t('shareTextCopied'));
   } catch {
     prompt('', current.full);
   }
-  setTimeout(() => (b.textContent = t('shareCopy')), 1500);
-};
-
-// WhatsApp, X y LinkedIn: primero copiamos la imagen (con la pestaña todavía activa) y después abrimos el link.
-// Si el navegador bloquea la pestaña nueva, el segundo toque ya va directo.
-for (const id of ['#shareWa', '#shareX', '#shareIn']) {
-  $(id).addEventListener('click', async (e) => {
-    if (!current || current.opened?.[id]) return; // segundo toque: deja que el link abra solo
-    e.preventDefault();
-    const a = e.currentTarget;
-    const app = a.textContent.trim();
-    const ok = await Promise.race([copyImage(), new Promise((r) => setTimeout(() => r(false), 1500))]);
-    const w = window.open(a.href, '_blank');
-    if (w) w.opener = null;
-    (current.opened ||= {})[id] = true;
-    if (!w) setHint(t('sharePopupBlocked', { app }));
-    else setHint(ok ? t('shareImgCopiedFor', { app }) : '');
-  });
-}
-
-// Instagram no tiene link para compartir desde la web.
-// Celular: menú nativo con la historia (ahí aparece Instagram → Historia). Compu: se descarga la historia.
-$('#shareIg').onclick = async () => {
-  if (!current) return;
-  setFormat('story');
-  if (isMobile() && (await nativeShare('story', false))) return setHint(t('shareIgMobile'));
-  download('story');
-  setHint(t('shareIgDesktop'));
 };
