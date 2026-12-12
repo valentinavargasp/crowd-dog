@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Crowd Dog 🌭 ¿Pueden armar el pancho?</title>
+    <meta name="description" content="Juego multijugador en pixel art: toda la tribuna empuja una salchicha inflable gigante hasta meterla en el pan. Gratis, en el navegador, con teclado o con la cámara." />
+    <meta name="theme-color" content="#0b0e24" />
+
+    <!-- Vista previa del link en WhatsApp, Slack, LinkedIn, X, etc. __SITE_URL__ lo completa vite.config.js -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="__SITE_URL__/" />
+    <meta property="og:title" content="Crowd Dog 🌭 ¿Pueden armar el pancho?" />
+    <meta property="og:description" content="Toda la tribuna empuja una salchicha inflable gigante hasta meterla en el pan. Multijugador, gratis, en el navegador. / The whole crowd pushes a giant inflatable sausage into the bun." />
+    <meta property="og:image" content="__SITE_URL__/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Un pan y una salchicha inflables gigantes flotando sobre una tribuna en pixel art" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Crowd Dog 🌭 ¿Pueden armar el pancho?" />
+    <meta name="twitter:description" content="Toda la tribuna empuja una salchicha inflable gigante hasta meterla en el pan." />
+    <meta name="twitter:image" content="__SITE_URL__/og.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- iPhone: al agregarlo a la pantalla de inicio se abre como app, sin barras del navegador -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Crowd Dog" />
+  </head>
+  <body>
+    <button id="btnLang" class="btn ghost lang" title="Idioma / Language">EN</button>
+
+    <main id="app">
+      <!-- INICIO -->
+      <section id="home" class="screen">
+        <canvas id="logo" width="90" height="34"></canvas>
+        <h1><span data-i18n="brand1">CROWD DOG</span><br /><span class="sub" data-i18n="brand2">¡ARMÁ EL PANCHO CON LA TRIBUNA!</span></h1>
+        <p class="tag" data-i18n="tagline">Toda la tribuna. Un pan. Una salchicha. Poco tiempo.</p>
+        <label class="field"><span data-i18n="yourName">TU NOMBRE</span><input id="name" maxlength="10" autocomplete="off" data-i18n-ph="namePh" /></label>
+        <button id="btnQuick" class="btn big go quick"><span data-i18n="quickPlay">¡JUGAR YA!</span><small data-i18n="quickSub">AL TOQUE, CON BOTS</small></button>
+        <button id="btnCreate" class="btn" data-i18n="create">CREAR SALA CON AMIGOS</button>
+        <div class="or" data-i18n="orJoin">o unite a una</div>
+        <div class="row">
+          <input id="code" maxlength="5" autocomplete="off" data-i18n-ph="codePh" />
+          <button id="btnJoin" class="btn" data-i18n="join">UNIRSE</button>
+        </div>
+        <p id="homeMsg" class="msg"></p>
+        <footer class="credits">
+          <span>MADE WITH <span class="heart" role="img" aria-label="love">❤️</span> BY</span>
+          <a href="https://github.com/valentinavargasp" target="_blank" rel="noopener">
+            <svg class="gh" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+            @valentinavargasp
+          </a>
+          <a class="priv" href="/privacidad.html" data-i18n="privacy">PRIVACIDAD</a>
+        </footer>
+      </section>
+
+      <!-- LOBBY -->
+      <section id="lobby" class="screen hidden">
+        <div class="lobby-head">
+          <div>
+            <div class="small" data-i18n="room">SALA</div>
+            <div id="roomCode" class="room-code">----</div>
+          </div>
+          <div class="row wrap">
+            <button id="btnCopy" class="btn ghost" data-i18n="copyLink">COPIAR LINK</button>
+            <button id="btnLeave" class="btn ghost" data-i18n="leave">SALIR</button>
+          </div>
+        </div>
+        <p id="lockedNote" class="small hidden" data-i18n="lockedNote"></p>
+
+        <div id="hostControls" class="panel">
+          <div class="label" data-i18n="mode">MODO</div>
+          <div class="seg" id="modeSeg">
+            <button data-mode="coop" class="btn seg-btn" data-i18n="modeCoop">🌭 TODOS JUNTOS</button>
+            <button data-mode="teams" class="btn seg-btn" data-i18n="modeTeams">🔴 KETCHUP VS MOSTAZA 🟡</button>
+          </div>
+          <div class="label" data-i18n="time">TIEMPO</div>
+          <div class="seg" id="timeSeg">
+            <button data-time="30" class="btn seg-btn">30s</button>
+            <button data-time="45" class="btn seg-btn">45s</button>
+            <button data-time="60" class="btn seg-btn">60s</button>
+          </div>
+          <div class="row wrap">
+            <button id="btnShuffle" class="btn ghost" data-i18n="shuffle">🎲 MEZCLAR EQUIPOS</button>
+            <button id="btnAddBot" class="btn ghost">+ BOT</button>
+            <button id="btnRemoveBot" class="btn ghost">- BOT</button>
+            <button id="btnLock" class="btn ghost"></button>
+          </div>
+        </div>
+        <div id="guestInfo" class="panel hidden">
+          <p id="guestMode"></p>
+          <p class="small blink" data-i18n="waitingHost">ESPERANDO QUE EL HOST ARRANQUE...</p>
+        </div>
+
+        <div id="playersWrap"></div>
+        <p id="fullNote" class="small hidden"></p>
+
+        <button id="btnStart" class="btn big go" data-i18n="play">¡A JUGAR!</button>
+        <p class="small keys" data-i18n="keys"></p>
+
+        <div class="panel cam-panel">
+          <div class="label" data-i18n="camTitle"></div>
+          <div class="cam-row">
+            <canvas class="cam-preview" width="160" height="120"></canvas>
+            <div class="cam-side">
+              <p class="small" data-i18n="camHow"></p>
+              <div class="row wrap">
+                <button class="btn ghost cam-toggle"></button>
+                <button class="btn ghost cam-center hidden" data-i18n="camCenter"></button>
+              </div>
+              <p class="cam-status small"></p>
+              <p class="tiny" data-i18n="camPrivacy"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- JUEGO -->
+      <section id="game" class="screen hidden">
+        <div class="stage"><canvas id="cv" width="384" height="216"></canvas></div>
+        <div class="game-bar">
+          <div class="row cam-mini hidden">
+            <canvas class="cam-preview" width="80" height="60"></canvas>
+            <div>
+              <p class="cam-status small"></p>
+              <button class="btn ghost cam-center" data-i18n="camCenter"></button>
+            </div>
+          </div>
+          <span id="gameInfo" class="small"></span>
+          <div class="row wrap end-actions">
+            <button id="btnShare" class="btn go hidden" data-i18n="share">📤 COMPARTIR</button>
+            <button id="btnAgain" class="btn hidden" data-i18n="again">🔁 REVANCHA</button>
+            <button id="btnBack" class="btn ghost hidden" data-i18n="backLobby">VOLVER AL LOBBY</button>
+            <button class="btn ghost cam-toggle icon" title="🎥">🎥</button>
+            <button id="btnMute" class="btn ghost icon" title="🔊">🔊</button>
+            <button id="btnFull" class="btn ghost icon hidden" data-i18n-title="fullscreen">⛶</button>
+          </div>
+        </div>
+        <div id="touch" class="touch">
+          <button data-k="1" class="tbtn" aria-label="◀">◀</button>
+          <button data-k="2" class="tbtn" aria-label="▶">▶</button>
+          <span class="spacer"></span>
+          <button data-k="4" class="tbtn jump" aria-label="⤒">⤒</button>
+        </div>
+        <div id="rotate" class="rotate">
+          <div class="rotate-phone" aria-hidden="true">📱</div>
+          <p data-i18n="rotateTitle">GIRÁ EL CELULAR</p>
+          <p class="small" data-i18n="rotateText">EN HORIZONTAL SE VE TODA LA TRIBUNA</p>
+          <button id="btnRotateFull" class="btn go hidden" data-i18n="fullscreenPlay">PANTALLA COMPLETA</button>
+          <button id="btnRotateSkip" class="btn ghost" data-i18n="rotateSkip">SEGUIR ASÍ</button>
+          <p id="rotateIosTip" class="tiny hidden" data-i18n="iosTip"></p>
+        </div>
+      </section>
+    </main>
+
+    <div id="reconnecting" class="reconnecting hidden" role="status" aria-live="polite">
+      <span class="dot"></span><span data-i18n="reconnecting">SE CORTÓ LA CONEXIÓN. RECONECTANDO…</span>
+    </div>
+
+    <!-- COMPARTIR -->
+    <div id="shareModal" class="modal hidden">
+      <div class="modal-box">
+        <h2 data-i18n="shareTitle">¡COMPARTÍ TU RESULTADO!</h2>
+        <div id="shareFormat" class="seg">
+          <button data-format="post" class="btn seg-btn on" data-i18n="sharePost"></button>
+          <button data-format="story" class="btn seg-btn" data-i18n="shareStory"></button>
+        </div>
+        <img id="shareImg" alt="" />
+        <div class="row wrap">
+          <a id="shareWa" class="btn ghost" target="_blank" rel="noopener">WhatsApp</a>
+          <button id="shareIg" class="btn ghost">Instagram</button>
+          <a id="shareIn" class="btn ghost" target="_blank" rel="noopener">LinkedIn</a>
+          <a id="shareX" class="btn ghost" target="_blank" rel="noopener">X</a>
+        </div>
+        <p id="shareHint" class="share-hint hidden"></p>
+        <div class="row wrap">
+          <button id="btnShareNative" class="btn go hidden" data-i18n="shareNative"></button>
+          <button id="btnShareDownload" class="btn" data-i18n="shareDownload"></button>
+          <button id="btnShareCopyImg" class="btn" data-i18n="shareCopyImg"></button>
+          <button id="btnShareCopy" class="btn" data-i18n="shareCopy"></button>
+        </div>
+        <p id="shareText" class="share-text"></p>
+        <button id="btnShareClose" class="btn ghost" data-i18n="shareClose"></button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

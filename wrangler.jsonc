@@ -1,0 +1,15 @@
+// Configuración de Cloudflare: la página (archivos estáticos) + el servidor de salas (Durable Objects).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "crowd-dog",
+  "main": "./worker/index.js",
+  "compatibility_date": "2026-12-01",
+  // Las rutas /ws/* van directo al Worker (conexión del juego); el resto son archivos de la página.
+  "assets": { "run_worker_first": ["/ws/*"] },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  // "new_sqlite_classes" es lo que permite usar Durable Objects en el plan gratis.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "observability": { "enabled": true }
+}

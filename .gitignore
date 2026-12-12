@@ -1,0 +1,19 @@
+# Dependencias y archivos generados
+node_modules
+dist
+.wrangler
+
+# Variables locales (pueden tener secretos). .env.production no tiene secretos y sí se sube.
+.env.local
+.env.*.local
+.dev.vars*
+
+# Configuración local del editor y de herramientas
+.claude
+.vscode
+.idea
+.DS_Store
+
+# Notas internas (guía de publicación y pendientes): quedan solo en la compu
+docs/
+*.log

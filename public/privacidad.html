@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Privacidad · Crowd Dog</title>
+    <meta name="description" content="Qué datos usa Crowd Dog y qué no. / What data Crowd Dog uses and what it doesn't." />
+    <meta name="theme-color" content="#0b0e24" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <style>
+      :root {
+        --bg: #0b0e24;
+        --panel: #151a3d;
+        --line: #2c3570;
+        --text: #f3f0e8;
+        --muted: #9fb0ff;
+        --mostaza: #f2c230;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      main {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 48px max(20px, env(safe-area-inset-left));
+      }
+      h1 {
+        color: var(--mostaza);
+        font-size: 28px;
+        line-height: 1.2;
+        margin: 8px 0 4px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 28px 0 6px;
+      }
+      p,
+      li {
+        color: #dfe3f7;
+      }
+      .lead {
+        color: var(--muted);
+        margin-top: 0;
+      }
+      a {
+        color: var(--mostaza);
+      }
+      code {
+        background: var(--panel);
+        padding: 1px 5px;
+        font-size: 14px;
+      }
+      .box {
+        background: var(--panel);
+        border: 2px solid var(--line);
+        padding: 14px 18px;
+        margin: 20px 0;
+      }
+      .box p {
+        margin: 0;
+      }
+      nav {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      hr {
+        border: 0;
+        border-top: 2px solid var(--line);
+        margin: 40px 0;
+      }
+      small {
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="/">← Volver al juego / Back to the game</a>
+        <a href="#en">English</a>
+      </nav>
+
+      <h1>Privacidad</h1>
+      <p class="lead">Crowd Dog es un juego hecho por diversión. No tiene cuentas, publicidad ni seguimiento.</p>
+
+      <div class="box">
+        <p><strong>En corto:</strong> el video de la cámara nunca sale de tu dispositivo. Lo único que viaja es tu nombre y qué teclas apretás, mientras dura la sala.</p>
+      </div>
+
+      <h2>Modo cámara</h2>
+      <p>
+        Es opcional y lo activás vos. La imagen se analiza <strong>dentro de tu navegador</strong> para detectar si te movés a un costado o levantás un brazo. Al servidor solo se manda el resultado (izquierda, derecha, saltar), igual que si usaras el teclado. No se graba, no se guarda y no se envía ninguna imagen.
+      </p>
+      <p>
+        Para poder detectar el cuerpo, la primera vez se descarga un modelo de reconocimiento desde servidores de Google (<code>storage.googleapis.com</code>) y jsDelivr (<code>cdn.jsdelivr.net</code>). Esos servicios ven tu dirección IP como en cualquier descarga, pero no reciben imágenes de la cámara.
+      </p>
+
+      <h2>Qué se manda al servidor</h2>
+      <ul>
+        <li>El <strong>nombre</strong> que escribís (o uno al azar) y el código de la sala.</li>
+        <li>Un <strong>identificador al azar</strong> de tu navegador, que no dice quién sos. Sirve para que, si el admin de la sala te expulsa, no puedas volver a entrar recargando la página.</li>
+        <li>Las <strong>teclas</strong> que apretás durante la partida.</li>
+      </ul>
+      <p>
+        Todo eso vive en la memoria de la sala mientras haya alguien jugando. Cuando la sala queda vacía, se borra. No hay base de datos de jugadores ni historial de partidas.
+      </p>
+
+      <h2>Qué se guarda en tu dispositivo</h2>
+      <p>En el almacenamiento local del navegador (no son cookies y no se comparten con nadie):</p>
+      <ul>
+        <li><code>pancho-name</code>: tu último nombre, para no tener que escribirlo de nuevo.</li>
+        <li><code>pancho-id</code>: el identificador al azar de arriba.</li>
+        <li><code>pancho-lang</code>: el idioma elegido.</li>
+        <li><code>pancho-tut</code>: si ya viste las instrucciones.</li>
+        <li><code>pancho-tab</code>: un identificador de la pestaña, para volver a tu lugar si se corta la conexión. Se borra al cerrar la pestaña.</li>
+      </ul>
+      <p>Podés borrarlos cuando quieras desde la configuración de tu navegador.</p>
+
+      <h2>Servicios de terceros</h2>
+      <ul>
+        <li><strong>Cloudflare</strong> aloja el juego y las salas. Como cualquier servidor web, recibe tu dirección IP y datos técnicos de la conexión.</li>
+        <li><strong>Google Fonts</strong> sirve la tipografía pixelada; tu navegador la descarga desde Google.</li>
+        <li><strong>Compartir:</strong> los botones de WhatsApp, LinkedIn, X e Instagram abren esas apps con el texto o la imagen que elegiste. Lo que pase ahí depende de cada una.</li>
+      </ul>
+
+      <h2>Menores</h2>
+      <p>El juego no pide datos personales. Si sos menor, igual te recomendamos usar un apodo y no tu nombre completo.</p>
+
+      <h2>Contacto</h2>
+      <p>
+        Dudas o pedidos: <a href="https://github.com/valentinavargasp" target="_blank" rel="noopener">github.com/valentinavargasp</a>.
+      </p>
+
+      <hr id="en" />
+
+      <h1>Privacy</h1>
+      <p class="lead">Crowd Dog is a game made for fun. No accounts, no ads, no tracking.</p>
+
+      <div class="box">
+        <p><strong>In short:</strong> camera video never leaves your device. The only things sent are your name and which keys you press, for as long as the room exists.</p>
+      </div>
+
+      <h2>Camera mode</h2>
+      <p>
+        It's optional and you turn it on yourself. The image is analysed <strong>inside your browser</strong> to detect whether you step to a side or raise an arm. Only the result (left, right, jump) is sent to the server, just like the keyboard. No image is recorded, stored or sent.
+      </p>
+      <p>
+        To detect your body, a recognition model is downloaded the first time from Google (<code>storage.googleapis.com</code>) and jsDelivr (<code>cdn.jsdelivr.net</code>). Those services see your IP address like any download, but never receive camera images.
+      </p>
+
+      <h2>What is sent to the server</h2>
+      <ul>
+        <li>The <strong>name</strong> you type (or a random one) and the room code.</li>
+        <li>A <strong>random browser ID</strong> that doesn't identify you. It's used so that if the room admin kicks you, you can't rejoin by reloading.</li>
+        <li>The <strong>keys</strong> you press during the game.</li>
+      </ul>
+      <p>All of that lives in the room's memory while someone is playing. When the room is empty, it's deleted. There is no player database and no game history.</p>
+
+      <h2>What is stored on your device</h2>
+      <p>
+        In your browser's local storage (not cookies, never shared): <code>pancho-name</code>, <code>pancho-id</code>, <code>pancho-lang</code>, <code>pancho-tut</code> and <code>pancho-tab</code> (deleted when you close the tab). You can clear them anytime from your browser settings.
+      </p>
+
+      <h2>Third parties</h2>
+      <ul>
+        <li><strong>Cloudflare</strong> hosts the game and rooms and, like any web server, receives your IP address and technical connection data.</li>
+        <li><strong>Google Fonts</strong> serves the pixel font.</li>
+        <li><strong>Sharing</strong> buttons open WhatsApp, LinkedIn, X or Instagram with the text or image you chose; what happens there is up to each app.</li>
+      </ul>
+
+      <h2>Contact</h2>
+      <p>Questions or requests: <a href="https://github.com/valentinavargasp" target="_blank" rel="noopener">github.com/valentinavargasp</a>.</p>
+
+      <p><small>Última actualización / Last updated: diciembre 2026.</small></p>
+    </main>
+  </body>
+</html>
