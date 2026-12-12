@@ -24,26 +24,59 @@ function rng(seed) {
 const CROWD_SHIRTS = ['#b3242c', '#b3242c', '#c9333a', '#9e1f26', '#e8e3e0', '#d9d4d0', '#6b6f7d', '#24305e', '#b3242c'];
 const SKINS = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
 
+// El estadio se arma en capas para que la hinchada pueda moverse:
+//  back  = techo, luces, bandeja y gradas (sin gente)
+//  gente = cada persona es un recorte de un "atlas" (sentada o con los brazos arriba)
+//  sombra = arriba más oscuro (se pinta encima de la gente)
+//  front = baranda, pasillo y campo
+// Con la tribuna tranquila se usan dos cuadros ya armados (lo más barato).
+// Cuando el pancho se acerca, la gente cercana se dibuja una por una: levanta los brazos y salta.
 function makeStadium() {
   const r = rng(112);
   const crowd = [];
+  const combos = new Map(); // remera+piel+gorra → lugar en el atlas
   for (let y = 36; y < 186; y += 7) {
     for (let x = 1 + Math.floor(r() * 3); x < W - 2; x += 5 + Math.floor(r() * 2)) {
       if (r() < 0.06) continue;
-      crowd.push({
-        x, y,
-        shirt: CROWD_SHIRTS[Math.floor(r() * CROWD_SHIRTS.length)],
-        skin: SKINS[Math.floor(r() * SKINS.length)],
-        cap: r() < 0.35 ? (r() < 0.7 ? '#c9333a' : '#eee') : null,
-        up: [r() < 0.3, r() < 0.3],
-      });
+      const shirt = CROWD_SHIRTS[Math.floor(r() * CROWD_SHIRTS.length)];
+      const skin = SKINS[Math.floor(r() * SKINS.length)];
+      const cap = r() < 0.35 ? (r() < 0.7 ? '#c9333a' : '#eee') : null;
+      const up = [r() < 0.3, r() < 0.3];
+      const key = shirt + skin + cap;
+      if (!combos.has(key)) combos.set(key, { i: combos.size, shirt, skin, cap });
+      crowd.push({ x, y, up, sp: combos.get(key).i, ph: r() * 6.28 });
     }
   }
 
-  return [0, 1].map((frame) => {
+  // atlas: cada combinación en dos poses, en celdas de 5x7 (la persona va de x-1 a x+3 y de y-3 a y+3)
+  const CW = 5, CH = 7;
+  const atlas = canvas(combos.size * CW, CH * 2);
+  const ag = atlas.getContext('2d');
+  const person = (g, x, y, c, up) => {
+    g.fillStyle = c.shirt;
+    g.fillRect(x, y + 1, 3, 3);
+    if (up) {
+      g.fillRect(x - 1, y - 2, 1, 3);
+      g.fillRect(x + 3, y - 2, 1, 3);
+      g.fillStyle = c.skin;
+      g.fillRect(x - 1, y - 3, 1, 1);
+      g.fillRect(x + 3, y - 3, 1, 1);
+    }
+    g.fillStyle = c.skin;
+    g.fillRect(x, y - 2, 3, 3);
+    if (c.cap) {
+      g.fillStyle = c.cap;
+      g.fillRect(x, y - 2, 3, 1);
+    }
+  };
+  for (const c of combos.values()) for (const pose of [0, 1]) person(ag, c.i * CW + 1, pose * CH + 3, c, pose);
+
+  const layer = (paint) => {
     const c = canvas(W, H);
-    const g = c.getContext('2d');
-    // techo
+    paint(c.getContext('2d'));
+    return c;
+  };
+  const back = layer((g) => {
     g.fillStyle = '#070a1c';
     g.fillRect(0, 0, W, H);
     // luces del techo
@@ -66,31 +99,15 @@ function makeStadium() {
       g.fillStyle = y % 14 === 1 ? '#22192a' : '#1c1524';
       g.fillRect(0, y - 1, W, 7);
     }
-    // público
-    for (const p of crowd) {
-      const up = p.up[frame];
-      g.fillStyle = p.shirt;
-      g.fillRect(p.x, p.y + 1, 3, 3);
-      if (up) {
-        g.fillRect(p.x - 1, p.y - 2, 1, 3);
-        g.fillRect(p.x + 3, p.y - 2, 1, 3);
-        g.fillStyle = p.skin;
-        g.fillRect(p.x - 1, p.y - 3, 1, 1);
-        g.fillRect(p.x + 3, p.y - 3, 1, 1);
-      }
-      g.fillStyle = p.skin;
-      g.fillRect(p.x, p.y - 2, 3, 3);
-      if (p.cap) {
-        g.fillStyle = p.cap;
-        g.fillRect(p.x, p.y - 2, 3, 1);
-      }
-    }
-    // profundidad: arriba más oscuro
+  });
+  const shade = (g) => {
     const grad = g.createLinearGradient(0, 30, 0, 188);
     grad.addColorStop(0, 'rgba(5,6,20,0.7)');
     grad.addColorStop(1, 'rgba(5,6,20,0.25)');
     g.fillStyle = grad;
     g.fillRect(0, 30, W, 158);
+  };
+  const front = layer((g) => {
     // baranda
     g.fillStyle = '#5d6478';
     g.fillRect(0, 186, W, 4);
@@ -111,8 +128,20 @@ function makeStadium() {
     g.fillStyle = '#e9f2e9';
     g.fillRect(0, 201, W, 1);
     for (let x = 12; x < W; x += 48) g.fillRect(x, 205, 1, 8);
-    return c;
   });
+
+  // dibuja la tribuna completa; pose(p) → [brazos arriba, cuánto salta en px]
+  const compose = (g, pose) => {
+    g.drawImage(back, 0, 0);
+    for (const p of crowd) {
+      const [up, dy] = pose(p);
+      g.drawImage(atlas, p.sp * CW, up ? CH : 0, CW, CH, p.x - 1, p.y - 3 - dy, CW, CH);
+    }
+    shade(g);
+    g.drawImage(front, 0, 0);
+  };
+  const frames = [0, 1].map((f) => layer((g) => compose(g, (p) => [p.up[f], 0])));
+  return { frames, compose };
 }
 
 // ---------- Pan ----------
@@ -323,7 +352,9 @@ export class Renderer {
   constructor(cv) {
     this.c = cv;
     this.g = cv.getContext('2d');
-    this.bg = makeStadium();
+    this.stadium = makeStadium();
+    this.party = 0; // segundos de festejo de la tribuna
+    this.scene = null; // dónde está el pancho y cuánta emoción hay (lo usan las luces de fx.js)
     this.spr = {};
     for (const team of [-1, 0, 1]) {
       this.spr[team] = {
@@ -346,10 +377,17 @@ export class Renderer {
     }
   }
 
-  celebrate(win, team) {
+  // colores del festejo según quién ganó
+  static palette(team) {
+    return team === 0 ? ['#e23b3b', '#ff8a8a', '#fff'] : team === 1 ? ['#f2c230', '#ffe38a', '#fff'] : ['#e23b3b', '#f2c230', '#4aa3ff', '#5ad16b', '#fff', '#ff7ad1'];
+  }
+
+  // gpuConfetti: el confeti lo dibuja la placa de video (fx.js); acá solo si no hay WebGL
+  celebrate(win, team, gpuConfetti = false) {
     if (!win) return;
-    const palette = team === 0 ? ['#e23b3b', '#ff8a8a', '#fff'] : team === 1 ? ['#f2c230', '#ffe38a', '#fff'] : ['#e23b3b', '#f2c230', '#4aa3ff', '#5ad16b', '#fff', '#ff7ad1'];
-    for (let i = 0; i < 160; i++) {
+    this.party = 6;
+    const palette = Renderer.palette(team);
+    for (let i = 0; i < (gpuConfetti ? 0 : 160); i++) {
       this.parts.push({
         x: Math.random() * W, y: -Math.random() * 80, vx: (Math.random() - 0.5) * 30, vy: 20 + Math.random() * 40,
         life: 4, g: 10, c: palette[i % palette.length], sz: Math.random() < 0.3 ? 2 : 1, sway: Math.random() * 6,
@@ -361,12 +399,49 @@ export class Renderer {
     }
   }
 
+  // Qué tan cerca está la salchicha de su pan (0 lejos … 1 casi adentro) y dónde pasa la acción
+  sceneOf(view) {
+    let best = null;
+    for (const bun of view.bodies) {
+      if (bun.kind !== 0) continue;
+      for (const s of view.bodies) {
+        if (s.kind !== 1 || s.team !== bun.team) continue;
+        const d = Math.hypot(s.x - bun.x, s.y - bun.y);
+        if (!best || d < best.d) best = { d, x: (s.x + bun.x) / 2, y: (s.y + bun.y) / 2, bx: bun.x, by: bun.y };
+      }
+    }
+    if (!best) return { near: 0, x: W / 2, y: H / 2, bx: W / 2, by: H / 2 };
+    const near = Math.max(0, Math.min(1, 1 - (best.d - 15) / 130)) ** 1.5;
+    return { near: view.phase === 'play' ? near : 0, ...best };
+  }
+
+  drawStands(view, dt) {
+    const g = this.g;
+    const sc = (this.scene = this.sceneOf(view));
+    this.party = Math.max(0, this.party - dt);
+    const party = view.phase === 'end' && this.party > 0 ? Math.min(1, this.party / 1.5) : 0;
+    this.scene.party = party;
+    const calm = Math.floor(this.t * 2.5) % 2;
+    if (sc.near < 0.08 && !party) return g.drawImage(this.stadium.frames[calm], 0, 0);
+    const t = this.t;
+    this.stadium.compose(g, (p) => {
+      // la emoción es más fuerte cerca de donde está la acción; en el festejo salta todo el estadio
+      const dx = (p.x - sc.x) / 120;
+      const lvl = Math.max(party, sc.near * Math.exp(-dx * dx));
+      if (lvl < 0.15) return [p.up[calm], 0];
+      const fast = Math.floor(t * 6 + p.ph) % 2 === 0;
+      const up = lvl > 0.4 || fast;
+      const dy = lvl > 0.5 ? Math.round(Math.abs(Math.sin(t * 9 + p.ph)) * 2 * lvl) : 0;
+      return [up, dy];
+    });
+  }
+
   draw(view, dt) {
     const g = this.g;
     this.t += dt;
     g.imageSmoothingEnabled = false;
     g.save();
-    g.drawImage(this.bg[Math.floor(this.t * 2.5) % 2], 0, 0);
+    this.drawStands(view, dt);
 
     // inflables: fondo del pan → salchicha → frente del pan
     const drawBody = (b, img, o) => {
@@ -526,7 +601,7 @@ export class Renderer {
 export function startBackdrop(cv) {
   const g = cv.getContext('2d');
   g.imageSmoothingEnabled = false;
-  const frames = makeStadium();
+  const { frames } = makeStadium();
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0;
   let last = -1;

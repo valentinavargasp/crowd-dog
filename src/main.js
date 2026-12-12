@@ -8,7 +8,7 @@ import { CameraControl } from './camera.js';
 import { t, getLang, setLang, applyDom } from './i18n.js';
 import { openShare, closeShare } from './share.js';
 import { setupInput, deviceKeys, releaseAll } from './input.js';
-import { buzz, keepAwake, setupMobile, enterLandscape, exitLandscape, isTouch } from './mobile.js';
+import { buzz, keepAwake, setupMobile, enterLandscape, exitLandscape, isTouch, homeTip } from './mobile.js';
 import { ask, dialogOpen } from './ui/dialog.js';
 import { MAX_PLAYERS, CODE_LEN, CODE_CHARS, SKINS, HAIRS, SHIRTS, pick } from './shared.js';
 
@@ -72,6 +72,7 @@ function show(id) {
   keepAwake(id === 'game');
   $('#btnLang').classList.toggle('hidden', id !== 'home'); // el idioma se elige en el inicio
   if (id !== 'game') {
+    homeTip(false);
     closeShare();
     releaseAll();
     exitLandscape();
@@ -568,7 +569,8 @@ function watchView(v) {
     S.resultKey = key;
     const mine = playerInfo(S.myPid).team;
     const iWon = v.result.win && (v.mode !== 'teams' || v.result.team === mine);
-    renderer.celebrate(v.result.win, v.result.team);
+    renderer.celebrate(v.result.win, v.result.team, display.confettiReady);
+    if (v.result.win && display.confettiReady) display.confetti(Renderer.palette(v.result.team));
     S.record = '';
     if (v.result.win && v.mode !== 'teams') {
       const secs = Math.round((v.time - v.timeLeft) * 10) / 10;
@@ -595,6 +597,8 @@ function watchView(v) {
   const admin = isAdmin();
   document.body.classList.toggle('ended', ended);
   if (ended) localStorage.setItem('pancho-tut', '1');
+  else homeTip.reset();
+  homeTip(ended);
   $('#btnShare').classList.toggle('hidden', !ended);
   $('#btnAgain').classList.toggle('hidden', !(admin && ended));
   $('#btnBack').classList.toggle('hidden', !(admin && ended));
@@ -673,7 +677,7 @@ function frame() {
     const v = buildView();
     if (v) {
       renderer.draw(v, dt);
-      display.present(frameCanvas, dt);
+      display.present(frameCanvas, dt, renderer.scene);
       watchView(v);
     }
   }

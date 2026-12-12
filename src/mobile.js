@@ -72,7 +72,40 @@ export function exitLandscape() {
   if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {});
 }
 
+// Tamaño de los botones táctiles (se guarda en el teléfono)
+function applyCtrlSize(size) {
+  document.body.classList.toggle('big-ctrl', size === 'big');
+  for (const b of document.querySelectorAll('#ctrlSeg [data-size]')) b.classList.toggle('on', b.dataset.size === size);
+}
+
+// iPhone: Safari no deja girar ni poner pantalla completa desde la web. Desde la pantalla de inicio sí se abre
+// sin barras. Lo sugerimos al terminar una partida (no antes, para no frenar a quien recién llega),
+// como mucho 3 veces y nunca más si lo cierran.
+const TIP_KEY = 'pancho-hometip';
+export function homeTip(ended) {
+  const box = $('#homeTip');
+  if (!ended) return box.classList.add('hidden');
+  if (!isIOS || standalone || !box.classList.contains('hidden')) return;
+  const seen = Number(localStorage.getItem(TIP_KEY) || 0);
+  if (seen < 0 || seen >= 3 || homeTip.shownNow) return;
+  homeTip.shownNow = true; // una vez por partida
+  localStorage.setItem(TIP_KEY, String(seen + 1));
+  box.classList.remove('hidden');
+}
+homeTip.reset = () => (homeTip.shownNow = false);
+
 export function setupMobile() {
+  applyCtrlSize(localStorage.getItem('pancho-ctrl') || 'normal');
+  $('#ctrlSeg').onclick = (e) => {
+    const size = e.target.closest('[data-size]')?.dataset.size;
+    if (!size) return;
+    localStorage.setItem('pancho-ctrl', size);
+    applyCtrlSize(size);
+  };
+  $('#btnHomeTipClose').onclick = () => {
+    localStorage.setItem(TIP_KEY, '-1');
+    $('#homeTip').classList.add('hidden');
+  };
   $('#btnFull').classList.toggle('hidden', !canFull || !isTouch);
   $('#btnFull').onclick = goFull;
   $('#btnRotateFull').classList.toggle('hidden', !canFull);

@@ -3,6 +3,8 @@
 //  - pantalla retro: líneas de TV, bordes curvos, viñeta y un poco de brillo en lo más claro
 //  - golpes: un sacudón chico y separación de colores (aberración cromática)
 //  - pancho armado: onda expansiva desde el pancho y un destello cálido
+//  - estadio: dos reflectores que siguen la acción y el pancho que brilla cuando está por armarse
+//  - festejo: confeti de papel que gira y se da vuelta (un segundo programa, con puntos)
 // Siempre activos. Si el sistema pide "reducir movimiento", no hay sacudón ni onda.
 // Si el navegador no tiene WebGL, la imagen se copia tal cual (el juego se ve como sin efectos).
 
@@ -28,7 +30,17 @@ uniform vec2 uShake;      // en píxeles del juego
 uniform vec3 uFlash;
 uniform vec3 uWave;       // centro (uv) y radio; radio < 0 = apagada
 uniform float uWaveAmp;
+uniform vec4 uBeam;       // dirección de los dos reflectores (x, y cada uno)
+uniform float uBeamI;     // intensidad de los reflectores
+uniform vec3 uGlow;       // pancho: posición (uv) e intensidad del brillo
 varying vec2 vUv;
+
+// cono de luz desde o hacia dir, con bordes suaves y que se apaga con la distancia
+float beam(vec2 p, vec2 o, vec2 dir, vec2 asp) {
+  vec2 d = (p - o) * asp;
+  float len = length(d) + 0.0001;
+  return smoothstep(0.962, 0.99, dot(d / len, dir)) * (1.0 - smoothstep(0.5, 1.9, len));
+}
 
 void main() {
   // bordes curvos, como un televisor viejo
@@ -73,6 +85,16 @@ void main() {
   b += max(texture2D(uSoft, uv + vec2(-px.x, px.y) * 1.5).rgb - 0.55, 0.0);
   col += b * (uBloom / 8.0);
 
+  // reflectores del estadio y brillo del pancho
+  vec2 asp2 = vec2(uSrc.x / uSrc.y, 1.0);
+  if (uBeamI > 0.0) {
+    col += vec3(1.0, 0.95, 0.82) * uBeamI * (beam(uv, vec2(0.06, 0.0), uBeam.xy, asp2) + beam(uv, vec2(0.94, 0.0), uBeam.zw, asp2));
+  }
+  if (uGlow.z > 0.0) {
+    vec2 g = (uv - uGlow.xy) * asp2;
+    col += vec3(1.0, 0.78, 0.35) * uGlow.z * exp(-dot(g, g) * 45.0);
+  }
+
   // líneas de TV: una por cada fila de píxeles del juego
   float row = fract(uv.y * uSrc.y);
   float line = pow(0.5 + 0.5 * cos(row * 6.2832), 6.0);
@@ -86,6 +108,63 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+// Confeti: cada papelito es un punto; su recorrido se calcula en el shader a partir de su número y el
+// tiempo, así que no hay nada que actualizar cuadro a cuadro. Mitad sale disparado desde las esquinas de
+// abajo, mitad cae desde arriba. Se dibuja en cuadraditos del tamaño de los píxeles del juego.
+const CONF_N = 240;
+const CONF_VERT = `
+attribute float aId;
+uniform float uT;
+uniform float uPx;        // píxeles de pantalla por píxel del juego
+uniform float uOnlyRain;  // 1 = sin cañones (reducir movimiento)
+uniform vec3 uC0, uC1, uC2, uC3, uC4, uC5;
+varying vec3 vCol;
+varying float vA, vRot, vFlip;
+float h(float n) { return fract(sin(n * 12.9898 + 78.233) * 43758.5453); }
+void main() {
+  float id = aId;
+  float h1 = h(id), h2 = h(id + 11.0), h3 = h(id + 23.0), h4 = h(id + 37.0), h5 = h(id + 51.0), h6 = h(id + 67.0);
+  bool cannon = mod(id, 2.0) < 1.0 && uOnlyRain < 0.5;
+  float delay = cannon ? h4 * 0.25 : h4 * 1.2;
+  float t = max(uT - delay, 0.0);
+  vec2 pos;
+  if (cannon) {
+    float side = mod(id, 4.0) < 2.0 ? 0.0 : 1.0;
+    vec2 v0 = vec2((side > 0.5 ? -1.0 : 1.0) * (0.22 + 0.4 * h1), -(0.95 + 0.75 * h2));
+    float k = 2.4;
+    float e = (1.0 - exp(-k * t)) / k;
+    pos = vec2(side > 0.5 ? 1.02 : -0.02, 1.02) + v0 * e;
+    pos.y += (0.09 + 0.06 * h3) * (t - e);
+  } else {
+    pos = vec2(h1, -0.04 - h2 * 0.5) + vec2(0.0, (0.1 + 0.07 * h3) * t);
+  }
+  pos.x += sin(t * (2.0 + 2.0 * h5) + h6 * 6.28) * 0.025 * min(t, 1.0);
+  vA = clamp((6.0 - t) / 1.2, 0.0, 1.0) * step(delay, uT);
+  vRot = h6 * 6.28 + t * (2.0 + 4.0 * h5);
+  vFlip = cos(t * (5.0 + 6.0 * h2) + h1 * 6.28);
+  float c = floor(h3 * 6.0);
+  vCol = c < 1.0 ? uC0 : c < 2.0 ? uC1 : c < 3.0 ? uC2 : c < 4.0 ? uC3 : c < 5.0 ? uC4 : uC5;
+  gl_Position = vec4(pos.x * 2.0 - 1.0, 1.0 - pos.y * 2.0, 0.0, 1.0);
+  gl_PointSize = uPx * 4.0;
+}`;
+const CONF_FRAG = `
+precision mediump float;
+varying vec3 vCol;
+varying float vA, vRot, vFlip;
+void main() {
+  if (vA <= 0.0) discard;
+  vec2 q = (floor(gl_PointCoord * 4.0) + 0.5) / 4.0 - 0.5; // en píxeles del juego, como el resto
+  float cs = cos(vRot), sn = sin(vRot);
+  vec2 r = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
+  if (abs(r.x) > 0.42 * abs(vFlip) + 0.1 || abs(r.y) > 0.26) discard;
+  gl_FragColor = vec4(vCol * (vFlip > 0.0 ? 1.0 : 0.65), vA); // el revés del papel, más oscuro
+}`;
+
+const hex3 = (c) => {
+  const n = parseInt(c.length === 4 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1), 16);
+  return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+};
+
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export class Display {
@@ -95,6 +174,9 @@ export class Display {
     this.flash = [0, 0, 0];
     this.wave = null; // { x, y, t }
     this.lastHit = 0;
+    this.time = 0;
+    this.beam = [0.25, 0.97, -0.25, 0.97]; // direcciones actuales (se acercan suave al objetivo)
+    this.conf = null; // { t, colors }
     this.gl = null;
     try {
       this.initGL();
@@ -126,19 +208,36 @@ export class Display {
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
       return s;
     };
-    const prog = gl.createProgram();
-    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    // los dos programas leen su único dato del atributo 0
+    const program = (vs, fs, attr) => {
+      const p = gl.createProgram();
+      gl.attachShader(p, shader(gl.VERTEX_SHADER, vs));
+      gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
+      gl.bindAttribLocation(p, 0, attr);
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      return p;
+    };
+    const prog = program(VERT, FRAG, 'aPos');
+    this.prog = prog;
     gl.useProgram(prog);
+    gl.enableVertexAttribArray(0);
 
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    this.quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const aPos = gl.getAttribLocation(prog, 'aPos');
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    // confeti (si este programa falla en algún equipo, el juego sigue sin confeti)
+    try {
+      this.cprog = program(CONF_VERT, CONF_FRAG, 'aId');
+      this.cbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from({ length: CONF_N }, (_, i) => i), gl.STATIC_DRAW);
+      this.cu = {};
+      for (const n of ['uT', 'uPx', 'uOnlyRain', 'uC0', 'uC1', 'uC2', 'uC3', 'uC4', 'uC5']) this.cu[n] = gl.getUniformLocation(this.cprog, n);
+    } catch {
+      this.cprog = null;
+    }
 
     const tex = (unit, filter) => {
       const t = gl.createTexture();
@@ -152,7 +251,7 @@ export class Display {
     };
     this.tex = [tex(0, gl.NEAREST), tex(1, gl.LINEAR)];
     this.u = {};
-    for (const n of ['uTex', 'uSoft', 'uSrc', 'uCurve', 'uScan', 'uBloom', 'uVig', 'uAberr', 'uShake', 'uFlash', 'uWave', 'uWaveAmp']) {
+    for (const n of ['uTex', 'uSoft', 'uSrc', 'uCurve', 'uScan', 'uBloom', 'uVig', 'uAberr', 'uShake', 'uFlash', 'uWave', 'uWaveAmp', 'uBeam', 'uBeamI', 'uGlow']) {
       this.u[n] = gl.getUniformLocation(prog, n);
     }
     gl.uniform1i(this.u.uTex, 0);
@@ -168,6 +267,11 @@ export class Display {
       this.init2D();
     });
     this.gl = gl;
+  }
+
+  // ¿hay confeti por placa de video? (si no, lo dibuja render.js)
+  get confettiReady() {
+    return !!(this.gl && this.cprog);
   }
 
   // ---- disparadores ----
@@ -194,8 +298,14 @@ export class Display {
     this.flash = [r, g, b];
   }
 
+  confetti(colors) {
+    const cs = colors.map(hex3);
+    this.conf = { t: 0, colors: Array.from({ length: 6 }, (_, i) => cs[i % cs.length]) };
+  }
+
   // ---- dibujo de cada cuadro ----
-  present(src, dt) {
+  // scene (de render.js): dónde está el pancho, qué tan cerca está de armarse y si la tribuna festeja
+  present(src, dt, scene) {
     if (!this.gl) {
       this.ctx?.drawImage(src, 0, 0);
       return;
@@ -243,6 +353,68 @@ export class Display {
     gl.uniform3f(this.u.uFlash, ...this.flash);
     gl.uniform3f(this.u.uWave, ...wave);
     gl.uniform1f(this.u.uWaveAmp, waveAmp);
+    this.lights(scene, dt);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    this.drawConfetti(dt, h / 216);
+  }
+
+  // Reflectores: apuntan a donde está el pancho, con un vaivén lento; en el festejo barren el estadio.
+  lights(scene, dt) {
+    const gl = this.gl;
+    const still = reducedMotion();
+    this.time += dt;
+    const t = this.time;
+    const near = scene?.near || 0;
+    const party = scene?.party || 0;
+    const asp = 384 / 216;
+    const aim = (ox, tx, ty) => {
+      const dx = (tx - ox) * asp;
+      const dy = ty;
+      const l = Math.hypot(dx, dy) || 1;
+      return [dx / l, dy / l];
+    };
+    let tx1 = (scene?.x ?? 192) / 384;
+    let tx2 = tx1;
+    let ty = Math.min(0.95, (scene?.y ?? 120) / 216 + 0.1);
+    if (!still) {
+      tx1 += Math.sin(t * 0.7) * 0.08;
+      tx2 += Math.sin(t * 0.9 + 2) * 0.08;
+      if (party) {
+        tx1 = 0.5 + Math.sin(t * 2.1) * 0.45;
+        tx2 = 0.5 + Math.cos(t * 1.7) * 0.45;
+        ty = 0.6;
+      }
+    }
+    const target = [...aim(0.06, tx1, ty), ...aim(0.94, tx2, ty)];
+    const k = Math.min(1, dt * 3);
+    this.beam = this.beam.map((v, i) => v + (target[i] - v) * k);
+    gl.uniform4f(this.u.uBeam, ...this.beam);
+    gl.uniform1f(this.u.uBeamI, 0.12 + near * 0.08 + party * 0.1);
+    const glow = near * 0.3 * (still ? 1 : 0.85 + 0.15 * Math.sin(t * 10));
+    gl.uniform3f(this.u.uGlow, (scene?.bx ?? 0) / 384, (scene?.by ?? 0) / 216, glow);
+  }
+
+  drawConfetti(dt, px) {
+    if (!this.conf || !this.cprog) return;
+    const gl = this.gl;
+    this.conf.t += dt;
+    if (this.conf.t > 9) {
+      this.conf = null;
+      return;
+    }
+    gl.useProgram(this.cprog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.cbuf);
+    gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, 0);
+    gl.uniform1f(this.cu.uT, this.conf.t);
+    gl.uniform1f(this.cu.uPx, px);
+    gl.uniform1f(this.cu.uOnlyRain, reducedMotion() ? 1 : 0);
+    this.conf.colors.forEach((c, i) => gl.uniform3f(this.cu['uC' + i], ...c));
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.POINTS, 0, CONF_N);
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.prog);
   }
 }

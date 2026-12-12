@@ -1297,3 +1297,83 @@ body.in-game .stage,
 body.in-game .dpad {
   pointer-events: auto;
 }
+
+/* tamaño de los botones: solo se ofrece en pantallas táctiles */
+.ctrl-size {
+  display: none;
+}
+@media (pointer: coarse) {
+  .ctrl-size {
+    display: block;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  body.big-ctrl .tbtn {
+    width: 104px;
+    height: 104px;
+    font-size: 34px;
+  }
+  body.big-ctrl .tbtn.jump {
+    width: 146px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  body.big-ctrl.in-game .tbtn {
+    width: clamp(84px, 24vh, 128px);
+    height: clamp(84px, 24vh, 128px);
+    font-size: 34px;
+  }
+  body.big-ctrl.in-game .tbtn.jump {
+    width: clamp(104px, 32vh, 160px);
+    height: clamp(104px, 32vh, 160px);
+  }
+}
+
+/* iPhone: sugerencia de agregar a la pantalla de inicio */
+.home-tip {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: min(92vw, 460px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  background: var(--panel);
+  border: 3px solid var(--line);
+  box-shadow: 4px 4px 0 #000;
+  animation: tip-in 0.25s ease-out;
+}
+.home-tip.hidden {
+  display: none;
+}
+.home-tip-ico {
+  font-size: 24px;
+}
+.home-tip p {
+  flex: 1;
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.home-tip b {
+  display: block;
+  font-family: inherit;
+  font-size: 10px;
+  margin-bottom: 3px;
+  color: var(--mustard, #ffe36b);
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-tip {
+    animation: none;
+  }
+}

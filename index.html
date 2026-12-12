@@ -137,6 +137,13 @@
 
         <button id="btnStart" class="btn big go" data-i18n="play">¡A JUGAR!</button>
         <p class="small keys" data-i18n="keys"></p>
+        <div class="panel ctrl-size">
+          <div class="label" data-i18n="ctrlSize">BOTONES DE JUEGO</div>
+          <div class="seg" id="ctrlSeg">
+            <button data-size="normal" class="btn seg-btn" data-i18n="ctrlNormal">NORMALES</button>
+            <button data-size="big" class="btn seg-btn" data-i18n="ctrlBig">GRANDES</button>
+          </div>
+        </div>
 
         <details id="camPanel" class="panel cam-panel">
           <summary class="label" data-i18n="camTitle"></summary>
@@ -186,6 +193,12 @@
           </div>
           <span class="spacer"></span>
           <button data-k="4" class="tbtn jump" data-i18n-aria="jumpBtn" aria-label="SALTAR">▲</button>
+        </div>
+        <!-- iPhone: después de una partida, sugerir agregar el juego a la pantalla de inicio -->
+        <div id="homeTip" class="home-tip hidden" role="status">
+          <span class="home-tip-ico" aria-hidden="true">📲</span>
+          <p><b data-i18n="homeTipTitle">JUGALO SIN BARRAS</b><span data-i18n="homeTipText"></span></p>
+          <button id="btnHomeTipClose" class="btn ghost icon" data-i18n-aria="close" aria-label="Cerrar">✕</button>
         </div>
         <div id="rotate" class="rotate">
           <div class="rotate-phone" aria-hidden="true">📱</div>
