@@ -165,7 +165,7 @@ Compila la página y la sube a Cloudflare Workers junto con el servidor de salas
 
 - **Cámara:** es opcional. La imagen se procesa en el navegador de cada jugador y nunca sale de su compu. Por la red solo viajan los controles (izquierda, derecha, saltar).
 - **Datos:** el juego no tiene cuentas ni guarda datos personales. Del lado del servidor solo existe el nombre que cada uno elige, mientras la sala está abierta.
-- En el navegador quedan guardados el nombre, el idioma elegido y un identificador anónimo, que sirve para que una persona expulsada no vuelva a entrar a la misma sala.
+- En el navegador quedan guardados el idioma elegido y un identificador anónimo, que sirve para que una persona expulsada no vuelva a entrar a la misma sala.
 - El detalle completo está en la [página de privacidad](public/privacidad.html), que también se ve desde el juego.
 
 ## Créditos

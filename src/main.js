@@ -82,7 +82,6 @@ function goHome(msg = '') {
 function refreshTexts() {
   applyDom();
   for (const s of $$('#btnLang [data-l]')) s.classList.toggle('on', s.dataset.l === getLang());
-  if (S.autoNick) setNick(randomNick(), true); // el apodo al azar cambia de idioma con el resto
   cam.onChange();
   if (S.screen === 'lobby') renderLobby();
 }
@@ -99,19 +98,16 @@ $('#code').maxLength = CODE_LEN;
 // ---------- apodo ----------
 // Si no elegiste uno, te proponemos uno divertido al azar (y con el dado lo cambiás).
 function randomNick() {
-  const words = t('nickWords').split(' ');
-  return `${pick(words)} ${Math.floor(Math.random() * 90 + 10)}`.slice(0, 10);
+  // nunca el mismo que ya está escrito, así el dado siempre cambia algo
+  const words = t('nickWords').split(' ').filter((w) => w !== $('#name').value);
+  return pick(words).slice(0, 10);
 }
-function setNick(name, auto) {
-  $('#name').value = name;
-  S.autoNick = auto;
-}
-const savedNick = params.get('nombre') || localStorage.getItem('pancho-name');
-if (savedNick) setNick(savedNick.toUpperCase().slice(0, 10), false);
-else setNick(randomNick(), true);
-$('#name').addEventListener('input', () => (S.autoNick = false));
+// El campo arranca vacío ("ESCRIBÍ UN APODO"). No recordamos nombres entre visitas.
+// ?nombre=... solo lo usan las páginas de prueba (dev.html).
+localStorage.removeItem('pancho-name'); // nombre que guardaban las versiones anteriores
+if (params.get('nombre')) $('#name').value = params.get('nombre').toUpperCase().slice(0, 10);
 $('#btnDice').onclick = () => {
-  setNick(randomNick(), false);
+  $('#name').value = randomNick();
   $('#name').focus();
 };
 
@@ -145,7 +141,6 @@ const ERRORS = { notfound: 'notFound', full: 'roomFull', banned: 'banned', locke
 function enterRoom(code, { create = false, quick = false, tries = 0, rejoin = false } = {}) {
   unlockAudio();
   const name = rejoin ? S.myName : myName();
-  localStorage.setItem('pancho-name', name);
   S.myName = name;
   S.room = code;
   S.leaving = false;
