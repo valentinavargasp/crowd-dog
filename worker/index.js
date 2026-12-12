@@ -143,6 +143,12 @@ export class Room extends DurableObject {
       return;
     }
 
+    // el celular está (o ya no está) en vertical: la cuenta regresiva lo espera
+    if (m.t === 'ready') {
+      this.game?.setReady(pid, !!m.v);
+      return;
+    }
+
     // de acá para abajo, solo quien administra la sala
     if (pid !== L.admin) return;
     switch (m.t) {

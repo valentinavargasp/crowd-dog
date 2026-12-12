@@ -150,8 +150,8 @@ export async function openShare(gameCanvas, stats) {
   mine.link = stats.url;
   mine.ready = uploadShot(mine);
   const mobile = isMobile() && !!navigator.canShare?.({ files: [mine.post.file] });
+  mine.mobile = mobile;
   $('#shareMobile').classList.toggle('hidden', !mobile);
-  $('#shareDesktop').classList.toggle('hidden', mobile);
   setLinks(mine);
   $('#btnShareNativeDesk').classList.toggle('hidden', mobile || !navigator.canShare?.({ files: [mine.post.file] }));
   showImage('post');
@@ -224,13 +224,6 @@ $('#btnShareNative').onclick = () => {
 // Instagram no deja que una página abra la cámara de historias con una imagen: lo más directo es el
 // menú del teléfono con la imagen vertical sola (Instagram aparece ahí con la opción "Historia").
 // El link queda copiado para sumarlo con el sticker de enlace.
-$('#shareIg').onclick = () => {
-  if (!current) return;
-  showImage('story');
-  navigator.clipboard?.writeText(current.stats.url).catch(() => {});
-  navigator.share({ files: [current.story.file] }).catch(() => {});
-  setHint(t('shareIgMobile'));
-};
 
 // ---------- compu ----------
 // Links oficiales de cada red (no se puede adjuntar un archivo por link: la imagen llega como vista
@@ -253,9 +246,16 @@ $('#btnShareNativeDesk').onclick = () => {
   navigator.share({ files: [current.post.file], text: current.full }).catch(() => {});
 };
 
-$('#shareIgDesk').onclick = () => {
-  if (!current) return;
+// Instagram no recibe links ni imágenes desde una página: en el celular, el menú del sistema con la
+// historia vertical (Instagram → Historia) y el link copiado para el sticker "Enlace"; en la compu, se descarga.
+$('#shareIg').onclick = () => {
+  if (!current || uploading()) return;
   showImage('story');
+  if (current.mobile && navigator.canShare?.({ files: [current.story.file] })) {
+    navigator.clipboard?.writeText(current.link).catch(() => {});
+    navigator.share({ files: [current.story.file] }).catch(() => {});
+    return setHint(t('shareIgMobile'));
+  }
   download('story');
   setHint(t('shareIgDesktop'));
 };

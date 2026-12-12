@@ -151,6 +151,7 @@ function bodyContact(A, B) {
 }
 
 // ---------- Juego ----------
+const HOLD_MAX = 12; // segundos máximos esperando que giren el celular
 let gidCounter = 1;
 
 export class Game {
@@ -160,6 +161,8 @@ export class Game {
     this.timeLeft = time;
     this.phase = 'countdown'; // countdown → play → end
     this.countdown = 3.2;
+    this.notReady = new Set(); // jugadores con el celular todavía en vertical
+    this.held = 0; // cuánto se lleva esperando (como mucho HOLD_MAX)
     this.endTimer = 0;
     this.result = null; // { win: bool, team: -1|0|1 }
     this.gid = Date.now() % 100000 + gidCounter++;
@@ -275,6 +278,10 @@ export class Game {
     }
 
     if (this.phase === 'countdown') {
+      if (this.waiting()) {
+        this.held += dt;
+        return;
+      }
       const before = Math.ceil(this.countdown);
       this.countdown -= dt;
       if (Math.ceil(this.countdown) !== before && this.countdown > 0) this.events.push(['t']);
@@ -493,6 +500,19 @@ export class Game {
     }
   }
 
+  // Antes de arrancar esperamos (un máximo de HOLD_MAX) a que todos tengan el celular en horizontal:
+  // si no, el que estaba girando la pantalla se pierde el comienzo.
+  setReady(id, ready) {
+    if (this.phase !== 'countdown' || !this.players.has(id)) return;
+    if (ready) this.notReady.delete(id);
+    else this.notReady.add(id);
+  }
+
+  waiting() {
+    for (const id of this.notReady) if (!this.players.has(id)) this.notReady.delete(id);
+    return this.phase === 'countdown' && this.notReady.size > 0 && this.held < HOLD_MAX ? this.notReady.size : 0;
+  }
+
   snapshot() {
     const p = {};
     for (const [id, pl] of this.players) {
@@ -506,6 +526,7 @@ export class Game {
       m: this.mode,
       tl: r1(this.timeLeft),
       cd: r2(this.countdown),
+      w: this.waiting(),
       r: this.result,
       b: this.bodies.map((b) => [b.kind, b.team, r1(b.x), r1(b.y), r2(b.a), r1(b.vx), r1(b.vy), r2(b.w)]),
       p,

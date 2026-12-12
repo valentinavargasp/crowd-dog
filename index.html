@@ -180,10 +180,10 @@
           </div>
         </div>
         <div id="touch" class="touch">
-          <button data-k="1" class="tbtn" aria-label="◀">◀</button>
-          <button data-k="2" class="tbtn" aria-label="▶">▶</button>
+          <button data-k="1" class="tbtn" aria-label="←">◀</button>
+          <button data-k="2" class="tbtn" aria-label="→">▶</button>
           <span class="spacer"></span>
-          <button data-k="4" class="tbtn jump" aria-label="⤒">⤒</button>
+          <button data-k="4" class="tbtn jump" data-i18n-aria="jumpBtn" aria-label="SALTAR">▲</button>
         </div>
         <div id="rotate" class="rotate">
           <div class="rotate-phone" aria-hidden="true">📱</div>
@@ -221,14 +221,13 @@
         <!-- celular: el menú del teléfono hace todo -->
         <div id="shareMobile" class="share-actions hidden">
           <button id="btnShareNative" class="btn big go block" data-i18n="shareNative">📤 COMPARTIR</button>
-          <button id="shareIg" class="btn block ig" data-i18n="shareIgStory">📸 HISTORIA DE INSTAGRAM</button>
         </div>
         <!-- compu: una red por botón -->
-        <div id="shareDesktop" class="share-actions share-nets hidden">
+        <div id="shareNets" class="share-actions share-nets">
           <a id="shareWa" class="btn net wa" data-app="WhatsApp" target="_blank" rel="noopener">WhatsApp</a>
           <a id="shareIn" class="btn net in" data-app="LinkedIn" target="_blank" rel="noopener">LinkedIn</a>
           <a id="shareX" class="btn net x" data-app="X" target="_blank" rel="noopener">X</a>
-          <button id="shareIgDesk" class="btn net ig">Instagram</button>
+          <button id="shareIg" class="btn net ig">Instagram</button>
         </div>
         <p id="shareHint" class="share-hint hidden" role="status"></p>
         <div class="share-more">

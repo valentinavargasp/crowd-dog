@@ -12,6 +12,7 @@ const KEYMAP = {
 
 let kb = 0;
 let touch = 0;
+const fingers = new Map(); // dedo (pointerId) → botón que tiene abajo
 
 // active(): si estamos en la pantalla del juego (fuera de ella las teclas no se capturan)
 export function setupInput(active) {
@@ -26,27 +27,45 @@ export function setupInput(active) {
     const bit = KEYMAP[e.code];
     if (bit) kb &= ~bit;
   });
-  window.addEventListener('blur', () => (kb = 0));
 
-  for (const b of document.querySelectorAll('.tbtn')) {
-    const bit = Number(b.dataset.k);
-    const on = (e) => {
-      e.preventDefault();
-      unlockAudio();
-      touch |= bit;
-      b.classList.add('on');
-      if (bit === 4) buzz(15); // empujón: vibración cortita
-    };
-    const off = (e) => {
-      e.preventDefault();
-      touch &= ~bit;
-      b.classList.remove('on');
-    };
-    b.addEventListener('pointerdown', on);
-    b.addEventListener('pointerup', off);
-    b.addEventListener('pointercancel', off);
-    b.addEventListener('pointerleave', off);
-  }
+  // Botones táctiles: seguimos cada dedo y miramos qué botón tiene abajo. Así se puede deslizar de ◀ a ▶
+  // sin levantar el dedo, y un botón nunca queda "apretado" si el dedo se va.
+  const pad = document.querySelector('#touch');
+  const btns = [...pad.querySelectorAll('.tbtn')];
+  const bitAt = (x, y) => Number(document.elementFromPoint(x, y)?.closest?.('.tbtn')?.dataset.k || 0);
+  const refresh = () => {
+    let k = 0;
+    for (const v of fingers.values()) k |= v;
+    if (k & 4 && !(touch & 4)) buzz(15); // empujón: vibración cortita
+    touch = k;
+    for (const b of btns) b.classList.toggle('on', !!(k & Number(b.dataset.k)));
+  };
+  pad.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.tbtn')) return;
+    e.preventDefault();
+    unlockAudio();
+    fingers.set(e.pointerId, bitAt(e.clientX, e.clientY));
+    refresh();
+  });
+  pad.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, bitAt(e.clientX, e.clientY));
+    refresh();
+  });
+  const lift = (e) => {
+    if (fingers.delete(e.pointerId)) refresh();
+  };
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, lift);
+  releaseAll = () => {
+    kb = 0;
+    fingers.clear();
+    refresh();
+  };
+  document.addEventListener('visibilitychange', () => document.hidden && releaseAll());
+  window.addEventListener('blur', () => releaseAll());
+
+  // en el juego, un toque largo no abre el menú de copiar/compartir
+  document.addEventListener('contextmenu', (e) => active() && e.preventDefault());
 }
 
 function gamepadKeys() {
@@ -67,9 +86,5 @@ export function deviceKeys() {
   return kb | touch | gamepadKeys();
 }
 
-// soltar todo (al salir de la partida, para que no quede una tecla "pegada")
-export function releaseAll() {
-  kb = 0;
-  touch = 0;
-  for (const b of document.querySelectorAll('.tbtn.on')) b.classList.remove('on');
-}
+// soltar todo (al salir de la partida, para que no quede una tecla "pegada"); la arma setupInput
+export let releaseAll = () => {};

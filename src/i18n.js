@@ -77,6 +77,8 @@ const DICT = {
     secs: 'SEG',
     camTitle: '🎥 JUGAR CON LA CÁMARA (OPCIONAL)',
     camShort: 'CÁMARA',
+    jumpBtn: 'SALTAR',
+    cvWaitRotate: 'ESPERANDO...',
     sound: 'SONIDO',
     soundOff: 'Silenciar',
     soundOn: 'Activar sonido',
@@ -135,7 +137,7 @@ const DICT = {
     // compartir
     shareTitle: '¡COMPARTÍ TU RESULTADO!',
     shareDownload: '⬇ DESCARGAR IMAGEN',
-    shareNative: '📤 COMPARTIR',
+    shareNative: '📤 COMPARTIR IMAGEN',
     shareMore: '📤 MÁS OPCIONES',
     shareIgStory: '📸 HISTORIA DE INSTAGRAM',
     shareIgMobile: 'Elegí Instagram → Historia. El link del juego quedó copiado: sumalo con el sticker "Enlace".',
@@ -227,6 +229,8 @@ const DICT = {
     secs: 'SEC',
     camTitle: '🎥 PLAY WITH YOUR CAMERA (OPTIONAL)',
     camShort: 'CAMERA',
+    jumpBtn: 'JUMP',
+    cvWaitRotate: 'WAITING...',
     sound: 'SOUND',
     soundOff: 'Mute',
     soundOn: 'Unmute',
@@ -283,7 +287,7 @@ const DICT = {
     cvFailSub: "TIME'S UP :(",
     shareTitle: 'SHARE YOUR RESULT!',
     shareDownload: '⬇ DOWNLOAD IMAGE',
-    shareNative: '📤 SHARE',
+    shareNative: '📤 SHARE IMAGE',
     shareMore: '📤 MORE OPTIONS',
     shareIgStory: '📸 INSTAGRAM STORY',
     shareIgMobile: 'Pick Instagram → Story. The game link is copied: add it with the "Link" sticker.',
@@ -333,4 +337,5 @@ export function applyDom() {
   for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = t(el.dataset.i18nTitle);
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
 }

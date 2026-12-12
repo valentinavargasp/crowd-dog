@@ -8,7 +8,7 @@ import { CameraControl } from './camera.js';
 import { t, getLang, setLang, applyDom } from './i18n.js';
 import { openShare, closeShare } from './share.js';
 import { setupInput, deviceKeys, releaseAll } from './input.js';
-import { buzz, keepAwake, setupMobile } from './mobile.js';
+import { buzz, keepAwake, setupMobile, enterLandscape, exitLandscape, isTouch } from './mobile.js';
 import { ask, dialogOpen } from './ui/dialog.js';
 import { MAX_PLAYERS, CODE_LEN, CODE_CHARS, SKINS, HAIRS, SHIRTS, pick } from './shared.js';
 
@@ -74,6 +74,7 @@ function show(id) {
   if (id !== 'game') {
     closeShare();
     releaseAll();
+    exitLandscape();
   }
 }
 
@@ -224,7 +225,10 @@ const retryNow = () => {
 window.addEventListener('online', retryNow);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && retryNow());
 
-$('#btnQuick').onclick = () => enterRoom(genCode(), { create: true, quick: true });
+$('#btnQuick').onclick = () => {
+  enterLandscape(); // la partida con bots arranca enseguida
+  enterRoom(genCode(), { create: true, quick: true });
+};
 $('#btnCreate').onclick = () => enterRoom(genCode(), { create: true });
 function joinTyped() {
   const code = $('#code').value.trim().toUpperCase();
@@ -285,6 +289,7 @@ $('#btnRemoveBot').onclick = () => send({ t: 'bot', d: -1 });
 $('#btnLock').onclick = () => send({ t: 'lock', v: !S.lobby.locked });
 $('#btnStart').onclick = async () => {
   unlockAudio();
+  enterLandscape(); // tiene que ser en el mismo toque, antes de cualquier espera
   const list = Object.values(S.lobby.players);
   const alone = list.filter((p) => !p.bot).length === 1 && !list.some((p) => p.bot);
   if (alone) {
@@ -423,8 +428,21 @@ function onSnapshot(s) {
   }
   S.snap = s;
   S.snapAt = now();
+  syncReady();
   if (s.ev) handleEvents(s.ev);
 }
+
+// ¿Este celular está listo para jugar? (no está en vertical, o eligió "seguir así")
+const portrait = matchMedia('(orientation: portrait)');
+function syncReady() {
+  if (S.screen !== 'game' || S.snap?.ph !== 'countdown') return;
+  const ready = !(isTouch && portrait.matches && !document.body.classList.contains('rotate-ok'));
+  if (S.readySent?.gid === S.gid && S.readySent.v === ready) return;
+  S.readySent = { gid: S.gid, v: ready };
+  send({ t: 'ready', v: ready });
+}
+portrait.addEventListener('change', syncReady);
+$('#btnRotateSkip').addEventListener('click', () => setTimeout(syncReady));
 
 function toBody(b) {
   return { kind: b[0], team: b[1], x: b[2], y: b[3], a: b[4] };
@@ -517,7 +535,8 @@ function buildView() {
   return {
     mode: s.m, phase: s.ph, time: S.lobby.time, timeLeft: s.tl, countdown: s.cd, result: s.r, gid: s.g,
     tutorial: !localStorage.getItem('pancho-tut'),
-    touch: matchMedia('(pointer: coarse)').matches,
+    touch: isTouch,
+    waiting: s.w || 0,
     record: s.ph === 'end' ? S.record : '',
     bodies: S.cv.bodies, players,
   };

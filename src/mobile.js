@@ -35,7 +35,7 @@ document.addEventListener('visibilitychange', applyWake);
 const root = document.documentElement;
 const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
 const canFull = !standalone && !!(root.requestFullscreen || root.webkitRequestFullscreen);
-const isTouch = matchMedia('(pointer: coarse)').matches;
+export const isTouch = matchMedia('(pointer: coarse)').matches;
 const isIOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 async function goFull() {
@@ -49,11 +49,34 @@ async function goFull() {
   } catch {}
 }
 
+// Al empezar a jugar en el celular: pantalla completa y horizontal (Android; el iPhone no lo permite y ahí
+// queda el aviso para girarlo). El navegador solo lo deja hacer en el mismo toque de un botón.
+let ours = false;
+export function enterLandscape() {
+  if (!isTouch || !canFull || document.fullscreenElement || document.webkitFullscreenElement) return;
+  const req = (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' });
+  Promise.resolve(req)
+    .then(() => {
+      ours = true;
+      return screen.orientation?.lock?.('landscape');
+    })
+    .catch(() => {});
+}
+// al salir de la partida, dejamos el celular como estaba
+export function exitLandscape() {
+  if (!ours) return;
+  ours = false;
+  try {
+    screen.orientation?.unlock?.();
+  } catch {}
+  if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {});
+}
+
 export function setupMobile() {
   $('#btnFull').classList.toggle('hidden', !canFull || !isTouch);
   $('#btnFull').onclick = goFull;
   $('#btnRotateFull').classList.toggle('hidden', !canFull);
-  $('#btnRotateFull').onclick = goFull;
+  $('#btnRotateFull').onclick = enterLandscape;
   $('#rotateIosTip').classList.toggle('hidden', !(isIOS && !standalone));
   $('#btnRotateSkip').onclick = () => document.body.classList.add('rotate-ok');
 }

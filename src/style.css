@@ -1255,3 +1255,42 @@ details.cam-panel[open] > summary {
     display: none;
   }
 }
+
+/* =========================================================
+   CELULAR: controles firmes, sin menús de copiar ni zoom
+   ========================================================= */
+body.in-game {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body.in-game .stage,
+.touch,
+.tbtn {
+  touch-action: none; /* sin zoom con doble toque ni desplazamiento mientras jugás */
+}
+.tbtn {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* compartir: en el celular, el botón del sistema arriba y las redes abajo */
+#shareMobile {
+  width: 100%;
+}
+@media (max-height: 500px) {
+  #shareMobile .btn.big {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    font-size: 12px;
+  }
+  .share-nets {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .share-nets .btn.net {
+    padding: 9px 4px;
+    font-size: 9px;
+  }
+}

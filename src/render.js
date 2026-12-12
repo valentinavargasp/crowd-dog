@@ -459,7 +459,11 @@ export class Renderer {
       drawText(g, t('cvInStands', { n: view.players.length }), bx + 50, 14, '#9fb0ff', { outline: '#0c0b14' });
     }
 
-    if (view.phase === 'countdown') {
+    if (view.phase === 'countdown' && view.waiting) {
+      // alguien está girando el celular: en vez del número, un aviso que titila
+      if (Math.floor(this.t * 2) % 2) drawText(g, t('cvWaitRotate'), W / 2, 88, '#ffe36b', { scale: 1, align: 'center', outline: '#0c0b14' });
+      drawText(g, t(view.touch ? 'cvKeysTouch' : 'cvKeys'), W / 2, 140, '#9fb0ff', { align: 'center', outline: '#0c0b14' });
+    } else if (view.phase === 'countdown') {
       const n = Math.ceil(view.countdown);
       drawText(g, n > 0 ? String(n) : t('cvGo'), W / 2, 80, '#ffe36b', { scale: 8, align: 'center', outline: '#0c0b14' });
       const msg = view.mode === 'teams' ? t('cvGoalTeams') : t('cvGoalCoop');
