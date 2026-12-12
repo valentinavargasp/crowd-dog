@@ -1048,3 +1048,90 @@ input:focus-visible {
     font-size: 7px;
   }
 }
+
+/* =========================================================
+   RECORRIDO: lobby, salir, confirmaciones
+   ========================================================= */
+
+/* lobby: SALIR a la izquierda (como "volver" en cualquier app), código de sala a la derecha */
+.lobby-head {
+  align-items: flex-end;
+}
+.btn.back {
+  align-self: center;
+}
+.room-id {
+  text-align: right;
+}
+.room-id .small {
+  text-align: right;
+}
+
+/* tarjeta para invitar: resaltada mientras estás solo en la sala */
+.invite-card {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 3px solid var(--line);
+  box-shadow: 4px 4px 0 #000;
+}
+.invite-card.alone {
+  border-color: var(--mostaza);
+}
+.invite-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.room-link {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* ventana de confirmación */
+.dialog-box {
+  width: min(420px, 100%);
+  text-align: center;
+}
+.dialog-box p {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.8;
+  color: var(--text);
+}
+
+/* esperando al admin, junto a los botones del final */
+#waitAdmin {
+  align-self: center;
+}
+
+/* mientras se juega, SALIR es discreto; en el celular horizontal va con los íconos de arriba */
+@media (pointer: coarse) and (orientation: landscape) {
+  body.in-game .game-bar .btn.exit {
+    padding: 6px 8px;
+    font-size: 10px;
+    opacity: 0.75;
+  }
+  body.in-game.ended .game-bar .btn.exit {
+    opacity: 1;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  /* mientras se juega, solo la ✕ (el texto taparía el marcador) */
+  body.in-game:not(.ended) .game-bar .btn.exit {
+    font-size: 0;
+  }
+  body.in-game:not(.ended) .game-bar .btn.exit::before {
+    content: '✕';
+    font-size: 12px;
+  }
+}

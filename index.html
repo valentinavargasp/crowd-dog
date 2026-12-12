@@ -90,13 +90,20 @@
       <!-- LOBBY -->
       <section id="lobby" class="screen hidden">
         <div class="lobby-head">
-          <div>
+          <button id="btnLeave" class="btn ghost back" data-i18n="leaveRoom">← SALIR</button>
+          <div class="room-id">
             <div class="small" data-i18n="room">SALA</div>
             <div id="roomCode" class="room-code">----</div>
           </div>
-          <div class="row wrap">
-            <button id="btnCopy" class="btn ghost" data-i18n="copyLink">COPIAR LINK</button>
-            <button id="btnLeave" class="btn ghost" data-i18n="leave">SALIR</button>
+        </div>
+        <div id="inviteCard" class="invite-card">
+          <div class="invite-info">
+            <div class="label" data-i18n="inviteFriends">INVITÁ A TUS AMIGOS</div>
+            <div id="roomLink" class="room-link"></div>
+          </div>
+          <div class="row">
+            <button id="btnCopy" class="btn" data-i18n="copyLink">COPIAR LINK</button>
+            <button id="btnShareLink" class="btn ghost hidden" data-i18n="shareLink">COMPARTIR</button>
           </div>
         </div>
         <p id="lockedNote" class="small hidden" data-i18n="lockedNote"></p>
@@ -161,9 +168,11 @@
           </div>
           <span id="gameInfo" class="small"></span>
           <div class="row wrap end-actions">
-            <button id="btnShare" class="btn go hidden" data-i18n="share">📤 COMPARTIR</button>
-            <button id="btnAgain" class="btn hidden" data-i18n="again">🔁 REVANCHA</button>
+            <span id="waitAdmin" class="small blink hidden" data-i18n="waitHostEnd">ESPERANDO AL ADMIN...</span>
+            <button id="btnAgain" class="btn go hidden" data-i18n="again">🔁 REVANCHA</button>
+            <button id="btnShare" class="btn hidden" data-i18n="share">📤 COMPARTIR</button>
             <button id="btnBack" class="btn ghost hidden" data-i18n="backLobby">VOLVER AL LOBBY</button>
+            <button id="btnExit" class="btn ghost exit" data-i18n="leaveGame">✕ SALIR</button>
             <button class="btn ghost cam-toggle icon" title="🎥">🎥</button>
             <button id="btnMute" class="btn ghost icon" title="🔊">🔊</button>
             <button id="btnFull" class="btn ghost icon hidden" data-i18n-title="fullscreen">⛶</button>
@@ -188,6 +197,18 @@
 
     <div id="reconnecting" class="reconnecting hidden" role="status" aria-live="polite">
       <span class="dot"></span><span data-i18n="reconnecting">SE CORTÓ LA CONEXIÓN. RECONECTANDO…</span>
+    </div>
+
+    <!-- CONFIRMAR (salir de la partida, expulsar) -->
+    <div id="dialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+      <div class="modal-box dialog-box">
+        <h2 id="dlgTitle"></h2>
+        <p id="dlgText" class="small"></p>
+        <div class="row wrap">
+          <button id="dlgCancel" class="btn"></button>
+          <button id="dlgOk" class="btn ghost"></button>
+        </div>
+      </div>
     </div>
 
     <!-- COMPARTIR -->

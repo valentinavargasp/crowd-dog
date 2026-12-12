@@ -126,6 +126,9 @@ Compila la página y la sube a Cloudflare Workers junto con el servidor de salas
 ├── src/
 │   ├── main.js         Pantallas, lobby, controles y dibujo de cada cuadro
 │   ├── net.js          Conexión con la sala por WebSocket
+│   ├── input.js        Controles: teclado, botones táctiles y joystick
+│   ├── mobile.js       Celular: vibración, pantalla encendida y pantalla completa
+│   ├── ui/dialog.js    Ventana de confirmación (salir, expulsar)
 │   ├── sim.js          Física, jugadores, bots y reglas (la corre el servidor)
 │   ├── render.js       Estadio, jugadores y pancho en pixel art
 │   ├── fx.js           Efectos visuales con WebGL (shader de pantalla retro, golpes y onda)

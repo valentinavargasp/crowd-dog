@@ -7,6 +7,9 @@ import { sfx, unlockAudio, toggleMute } from './audio.js';
 import { CameraControl } from './camera.js';
 import { t, getLang, setLang, applyDom } from './i18n.js';
 import { openShare, closeShare } from './share.js';
+import { setupInput, deviceKeys, releaseAll } from './input.js';
+import { buzz, keepAwake, setupMobile } from './mobile.js';
+import { ask, dialogOpen } from './ui/dialog.js';
 import { MAX_PLAYERS, CODE_LEN, CODE_CHARS, SKINS, HAIRS, SHIRTS, pick } from './shared.js';
 
 const $ = (s) => document.querySelector(s);
@@ -60,8 +63,11 @@ function show(id) {
   backdrop.run(id === 'home');
   if (id !== 'game') document.body.classList.remove('ended');
   keepAwake(id === 'game');
-  $('#btnLang').classList.toggle('hidden', id === 'game');
-  if (id !== 'game') closeShare();
+  $('#btnLang').classList.toggle('hidden', id !== 'home'); // el idioma se elige en el inicio
+  if (id !== 'game') {
+    closeShare();
+    releaseAll();
+  }
 }
 
 function goHome(msg = '') {
@@ -280,13 +286,18 @@ $('#btnAgain').onclick = () => {
 };
 $('#btnBack').onclick = () => send({ t: 'lobby' });
 $('#btnLeave').onclick = () => goHome();
+$('#btnExit').onclick = () => confirmExit();
 $('#btnMute').onclick = () => ($('#btnMute').textContent = toggleMute() ? '🔇' : '🔊');
 $('#btnShare').onclick = () => {
   const v = buildView();
   if (v?.result) openShare(renderer.c, shareStats(v));
 };
+const roomUrl = () => location.origin + location.pathname + '?sala=' + S.room;
+// en el celular: el menú de compartir del teléfono (WhatsApp, etc.) con el link de la sala
+$('#btnShareLink').classList.toggle('hidden', !navigator.share || !matchMedia('(pointer: coarse)').matches);
+$('#btnShareLink').onclick = () => navigator.share({ title: 'Crowd Dog', text: t('inviteText'), url: roomUrl() }).catch(() => {});
 $('#btnCopy').onclick = async () => {
-  const url = location.origin + location.pathname + '?sala=' + S.room;
+  const url = roomUrl();
   try {
     await navigator.clipboard.writeText(url);
     $('#btnCopy').textContent = t('copied');
@@ -299,8 +310,34 @@ $('#playersWrap').onclick = (e) => {
   const id = e.target.closest('[data-kick]')?.dataset.kick;
   if (!id || !isAdmin()) return;
   const p = S.lobby.players[id];
-  if (p && (p.bot || confirm(t('kickConfirm', { name: p.name })))) send({ t: 'kick', id });
+  if (!p) return;
+  if (p.bot) return send({ t: 'kick', id });
+  ask({ title: t('kickTitle', { name: p.name }), text: t('kickConfirm', { name: p.name }), ok: t('kickOk'), cancel: t('cancel') }).then(
+    (yes) => yes && send({ t: 'kick', id }),
+  );
 };
+
+// ---------- salir de la partida ----------
+// Durante la partida pide confirmación (para no salir por tocar sin querer); al terminar, sale directo.
+async function confirmExit() {
+  const playing = S.snap && S.snap.ph !== 'end';
+  if (playing) {
+    const others = Object.values(S.lobby.players).filter((p) => !p.bot).length > 1;
+    const yes = await ask({
+      title: t('exitTitle'),
+      text: others ? t('exitTextOthers') : t('exitTextSolo'),
+      ok: t('leave'),
+      cancel: t('keepPlaying'),
+    });
+    if (!yes) return;
+  }
+  goHome();
+}
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || S.screen !== 'game' || dialogOpen()) return;
+  if (!$('#shareModal').classList.contains('hidden')) return closeShare();
+  confirmExit();
+});
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -319,6 +356,10 @@ function renderLobby() {
   const entries = Object.entries(L.players).sort((a, b) => (a[1].bot ? 1 : 0) - (b[1].bot ? 1 : 0));
   const full = entries.length >= L.max;
   $('#roomCode').textContent = S.room;
+  $('#roomLink').textContent = roomUrl().replace(/^https?:\/\//, '');
+  // si todavía no entró nadie más, invitar es lo más importante de la pantalla
+  const alone = entries.filter(([, p]) => !p.bot).length <= 1;
+  $('#inviteCard').classList.toggle('alone', alone);
   $('#hostControls').classList.toggle('hidden', !admin);
   $('#guestInfo').classList.toggle('hidden', admin);
   $('#btnStart').classList.toggle('hidden', !admin);
@@ -508,8 +549,9 @@ function watchView(v) {
   $('#btnAgain').classList.toggle('hidden', !(admin && ended));
   $('#btnBack').classList.toggle('hidden', !(admin && ended));
   $('#btnBack').textContent = S.lobby.quick ? t('invite') : t('backLobby');
+  $('#waitAdmin').classList.toggle('hidden', !(ended && !admin));
+  $('#btnExit').textContent = ended ? t('leaveEnd') : t('leaveGame');
   let info = `${t('room')} ${S.room}`;
-  if (ended && !admin) info += ' · ' + t('waitHostEnd');
   if (S.lobby.quick) info += ' · ' + t('botsNote');
   $('#gameInfo').textContent = info;
 }
@@ -538,109 +580,9 @@ function shareStats(v) {
   };
 }
 
-// ---------- input: teclado, botones táctiles y joystick ----------
-const KEYMAP = {
-  ArrowLeft: 1, KeyA: 1,
-  ArrowRight: 2, KeyD: 2,
-  ArrowUp: 4, KeyW: 4, Space: 4,
-  ArrowDown: 8, KeyS: 8,
-};
-let kb = 0;
-let touch = 0;
-window.addEventListener('keydown', (e) => {
-  const bit = KEYMAP[e.code];
-  if (!bit || S.screen !== 'game') return;
-  e.preventDefault();
-  unlockAudio();
-  kb |= bit;
-});
-window.addEventListener('keyup', (e) => {
-  const bit = KEYMAP[e.code];
-  if (bit) kb &= ~bit;
-});
-window.addEventListener('blur', () => (kb = 0));
-
-for (const b of $$('.tbtn')) {
-  const bit = Number(b.dataset.k);
-  const on = (e) => {
-    e.preventDefault();
-    unlockAudio();
-    touch |= bit;
-    b.classList.add('on');
-    if (bit === 4) buzz(15); // empujón: vibración cortita
-  };
-  const off = (e) => {
-    e.preventDefault();
-    touch &= ~bit;
-    b.classList.remove('on');
-  };
-  b.addEventListener('pointerdown', on);
-  b.addEventListener('pointerup', off);
-  b.addEventListener('pointercancel', off);
-  b.addEventListener('pointerleave', off);
-}
-
-// ---------- celular ----------
-// vibración (Android; en iPhone el navegador no la permite)
-function buzz(pattern) {
-  if (!navigator.vibrate || navigator.userActivation?.hasBeenActive === false) return; // solo después de tocar la pantalla
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate(pattern);
-}
-
-// que no se apague la pantalla mientras jugás
-var wakeLock = null; // var: show() puede llamarla antes de llegar a esta línea
-async function keepAwake(on) {
-  try {
-    if (on && !wakeLock && document.visibilityState === 'visible' && navigator.wakeLock) {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release', () => (wakeLock = null));
-    } else if (!on && wakeLock) {
-      const w = wakeLock;
-      wakeLock = null;
-      await w.release();
-    }
-  } catch {
-    wakeLock = null;
-  }
-}
-// el sistema la suelta al cambiar de app: la pedimos de nuevo al volver
-document.addEventListener('visibilitychange', () => keepAwake(S.screen === 'game'));
-
-// pantalla completa (Android y compu; el iPhone solo lo permite agregando el juego a la pantalla de inicio)
-const root = document.documentElement;
-const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
-const canFull = !standalone && !!(root.requestFullscreen || root.webkitRequestFullscreen);
-const isTouch = matchMedia('(pointer: coarse)').matches;
-const isIOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-async function goFull() {
-  try {
-    if (document.fullscreenElement || document.webkitFullscreenElement) {
-      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      return;
-    }
-    await (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' });
-    await screen.orientation?.lock?.('landscape').catch(() => {});
-  } catch {}
-}
-$('#btnFull').classList.toggle('hidden', !canFull || !isTouch);
-$('#btnFull').onclick = goFull;
-$('#btnRotateFull').classList.toggle('hidden', !canFull);
-$('#btnRotateFull').onclick = goFull;
-$('#rotateIosTip').classList.toggle('hidden', !(isIOS && !standalone));
-$('#btnRotateSkip').onclick = () => document.body.classList.add('rotate-ok');
-
-function gamepadKeys() {
-  let k = 0;
-  for (const gp of navigator.getGamepads?.() || []) {
-    if (!gp) continue;
-    const ax = gp.axes[0] || 0;
-    if (ax < -0.35 || gp.buttons[14]?.pressed) k |= 1;
-    if (ax > 0.35 || gp.buttons[15]?.pressed) k |= 2;
-    if (gp.buttons[0]?.pressed || gp.buttons[1]?.pressed || gp.buttons[12]?.pressed) k |= 4;
-    if ((gp.axes[1] || 0) > 0.5 || gp.buttons[13]?.pressed) k |= 8;
-  }
-  return k;
-}
+// ---------- controles y celular (ver input.js y mobile.js) ----------
+setupInput(() => S.screen === 'game' && !dialogOpen());
+setupMobile();
 
 // ---------- modo cámara ----------
 const cam = new CameraControl();
@@ -665,7 +607,8 @@ for (const b of $$('.cam-toggle')) {
 for (const b of $$('.cam-center')) b.onclick = () => cam.recenter();
 
 function readKeys() {
-  return S.screen === 'game' ? kb | touch | gamepadKeys() | (cam.active ? cam.keys : 0) : 0;
+  if (S.screen !== 'game' || dialogOpen()) return 0;
+  return deviceKeys() | (cam.active ? cam.keys : 0);
 }
 
 // ---------- loop ----------
