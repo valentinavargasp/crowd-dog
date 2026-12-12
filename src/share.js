@@ -162,10 +162,14 @@ export async function openShare(gameCanvas, stats) {
 
 // sube la imagen del post; mientras tanto los botones usan el link del juego
 async function uploadShot(mine) {
-  $('.share-box').classList.add('wait');
   try {
     const q = new URLSearchParams({ t: mine.stats.text, l: getLang() });
-    const res = await fetch('/api/shot?' + q, { method: 'POST', body: mine.post.blob, headers: { 'content-type': 'image/png' } });
+    const res = await fetch('/api/shot?' + q, {
+      method: 'POST',
+      body: mine.post.blob,
+      headers: { 'content-type': 'image/png' },
+      signal: AbortSignal.timeout?.(8000), // con datos móviles lentos no esperamos para siempre
+    });
     if (!res.ok) throw new Error(res.status);
     mine.link = (await res.json()).url;
     mine.full = `${mine.stats.text} ${mine.link}`;
@@ -174,15 +178,13 @@ async function uploadShot(mine) {
   }
   if (current === mine) {
     setLinks(mine);
-    $('.share-box').classList.remove('wait');
   }
 }
 
-const uploading = () => $('.share-box').classList.contains('wait');
 
 function setLinks(mine) {
   const text = encodeURIComponent(mine.full);
-  $('#shareWa').href = 'https://wa.me/?text=' + text;
+  $('#shareWa').href = (mine.mobile ? 'https://wa.me/?text=' : 'https://web.whatsapp.com/send?text=') + text;
   // el editor de LinkedIn arma la vista previa con el primer link del texto
   $('#shareIn').href = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(mine.link);
   $('#shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(mine.stats.text) + '&url=' + encodeURIComponent(mine.link);
@@ -213,11 +215,19 @@ $('#btnShareClose').onclick = closeShare;
 $('#shareModal').onclick = (e) => e.target.id === 'shareModal' && closeShare();
 
 // ---------- celular ----------
+// Menú de compartir del sistema. Si el anterior todavía no terminó (pasa al volver de otra app en algunos
+// teléfonos), el navegador rechaza el nuevo: lo avisamos en vez de no hacer nada.
+function systemShare(data, hint = '') {
+  setHint(hint);
+  navigator.share(data).catch((err) => {
+    if (err?.name === 'InvalidStateError' || err?.name === 'NotAllowedError') setHint(t('shareBusy'));
+  });
+}
+
 $('#btnShareNative').onclick = () => {
-  if (!current || uploading()) return;
+  if (!current) return;
   showImage('post');
-  setHint('');
-  navigator.share({ files: [current.post.file], text: current.full }).catch(() => {});
+  systemShare({ files: [current.post.file], text: current.full });
 };
 // (si la subida todavía no terminó, el texto lleva el link del juego: el menú del teléfono no puede esperar)
 
@@ -228,33 +238,44 @@ $('#btnShareNative').onclick = () => {
 // ---------- compu ----------
 // Links oficiales de cada red (no se puede adjuntar un archivo por link: la imagen llega como vista
 // previa del link del resultado, que la red arma leyendo sus etiquetas og:*).
-//  - WhatsApp: https://wa.me/?text=…  (WhatsApp elige si abre la app o WhatsApp Web)
+//  - WhatsApp: celular https://wa.me/?text=… (abre la app); compu https://web.whatsapp.com/send?text=…
+//    (wa.me en la compu muestra antes una página intermedia de WhatsApp)
 //  - LinkedIn: https://www.linkedin.com/sharing/share-offsite/?url=…  (solo acepta el link; el título de la
 //    tarjeta es el resultado, y la persona escribe su comentario)
 //  - X: https://twitter.com/intent/tweet?text=…&url=…
 // Mientras se sube la imagen (menos de un segundo) los botones esperan, así nunca se comparte el link viejo.
 for (const id of ['#shareWa', '#shareIn', '#shareX']) {
   $(id).addEventListener('click', (e) => {
-    if (!current || uploading()) e.preventDefault();
+    if (!current) return e.preventDefault();
+    setHint(t('shareOpening', { app: e.currentTarget.dataset.app }));
   });
 }
 
+// LinkedIn en el celular: si la app está instalada, se queda con el link de arriba y abre el inicio sin el
+// contenido (problema conocido de LinkedIn). Por eso ahí usamos el menú del sistema: elegís LinkedIn y se
+// abre el editor con la imagen adjunta y el texto.
+$('#shareIn').addEventListener('click', (e) => {
+  if (!current?.mobile) return;
+  e.preventDefault();
+  showImage('post');
+  systemShare({ files: [current.post.file], text: current.full }, t('shareInMobile'));
+});
+
 // "Más opciones": el menú de compartir del sistema, con la imagen adjunta (Chrome y Safari en Mac/Windows)
 $('#btnShareNativeDesk').onclick = () => {
-  if (!current || uploading()) return;
+  if (!current) return;
   showImage('post');
-  navigator.share({ files: [current.post.file], text: current.full }).catch(() => {});
+  systemShare({ files: [current.post.file], text: current.full });
 };
 
 // Instagram no recibe links ni imágenes desde una página: en el celular, el menú del sistema con la
 // historia vertical (Instagram → Historia) y el link copiado para el sticker "Enlace"; en la compu, se descarga.
 $('#shareIg').onclick = () => {
-  if (!current || uploading()) return;
+  if (!current) return;
   showImage('story');
   if (current.mobile && navigator.canShare?.({ files: [current.story.file] })) {
     navigator.clipboard?.writeText(current.link).catch(() => {});
-    navigator.share({ files: [current.story.file] }).catch(() => {});
-    return setHint(t('shareIgMobile'));
+    return systemShare({ files: [current.story.file] }, t('shareIgMobile'));
   }
   download('story');
   setHint(t('shareIgDesktop'));

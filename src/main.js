@@ -244,6 +244,7 @@ $('#code').addEventListener('keydown', (e) => e.key === 'Enter' && joinTyped());
 function onMsg(m) {
   if (m.t === 'welcome') {
     stopReconnect();
+    S.sentKeys = -1; // al reconectar el servidor te soltó las teclas: hay que volver a mandarlas
     S.myPid = m.you;
     history.replaceState(null, '', '?sala=' + S.room);
     $('#homeMsg').textContent = '';
@@ -462,9 +463,8 @@ function update(dt, keys) {
 
   // nuestras teclas: solo se mandan cuando cambian (cada mensaje entrante cuesta en el plan gratis)
   if (keys !== S.sentKeys && now() - S.sentAt > 40) {
-    S.sentKeys = keys;
     S.sentAt = now();
-    send({ t: 'k', k: keys });
+    if (send({ t: 'k', k: keys })) S.sentKeys = keys; // si no salió (reconectando), se reintenta en el próximo cuadro
   }
 
   // nuestro muñeco se mueve al instante; si se desfasa del servidor, lo corregimos suave
@@ -474,10 +474,14 @@ function update(dt, keys) {
   for (let left = Math.min(dt, 0.5); left > 0; left -= 1 / 60) stepPlayer(S.me, keys, Math.min(left, 1 / 60));
   if (!S.me.onGround || keys & 4) S.me.cd = 0.1;
   const mine = s.p[S.myPid];
+  const moving = keys & 3;
   if (mine) {
     const dx = mine[0] - S.me.x;
-    const moving = keys & 3;
-    if (Math.abs(dx) > 40) S.me.x = mine[0];
+    // lo que manda el servidor llega con demora: mientras caminás, la diferencia esperable es lo que avanzás
+    // en ese tiempo. Solo saltamos a su posición si la diferencia es mayor (con datos móviles lentos, antes
+    // te hacía volver para atrás una y otra vez).
+    const lag = (S.net?.rtt || 150) / 1000 + 0.1;
+    if (Math.abs(dx) > 40 + (moving ? 105 * lag : 0)) S.me.x = mine[0];
     else if (!moving && Math.abs(dx) > 1) S.me.x += dx * Math.min(1, dt * 4);
   }
 

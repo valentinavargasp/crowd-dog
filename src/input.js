@@ -12,7 +12,7 @@ const KEYMAP = {
 
 let kb = 0;
 let touch = 0;
-const fingers = new Map(); // dedo (pointerId) → botón que tiene abajo
+const fingers = new Map(); // dedo (pointerId) → { dir: es del pad, bit: tecla que aprieta }
 
 // active(): si estamos en la pantalla del juego (fuera de ella las teclas no se capturan)
 export function setupInput(active) {
@@ -28,29 +28,49 @@ export function setupInput(active) {
     if (bit) kb &= ~bit;
   });
 
-  // Botones táctiles: seguimos cada dedo y miramos qué botón tiene abajo. Así se puede deslizar de ◀ a ▶
-  // sin levantar el dedo, y un botón nunca queda "apretado" si el dedo se va.
+  // Controles táctiles, como un joystick de consola:
+  //  - el dedo que empieza en ◀ ▶ maneja la dirección hasta que lo levantás, aunque se corra de los botones
+  //    (antes, si el dedo se iba un poco, el botón se soltaba o tomaba la flecha contraria);
+  //  - la dirección se decide por el lado del centro del pad, con un margen para que no tiemble en el medio;
+  //  - el dedo que empieza en el botón rojo salta hasta que lo levantás.
   const pad = document.querySelector('#touch');
+  const dpad = pad.querySelector('.dpad');
   const btns = [...pad.querySelectorAll('.tbtn')];
-  const bitAt = (x, y) => Number(document.elementFromPoint(x, y)?.closest?.('.tbtn')?.dataset.k || 0);
+  const MARGIN = 14; // px que hay que pasar el centro para cambiar de dirección
+  const dirAt = (x, prev) => {
+    const r = dpad.getBoundingClientRect();
+    const mid = r.left + r.width / 2;
+    if (prev === 1 && x < mid + MARGIN) return 1;
+    if (prev === 2 && x > mid - MARGIN) return 2;
+    return x < mid ? 1 : 2;
+  };
   const refresh = () => {
     let k = 0;
-    for (const v of fingers.values()) k |= v;
+    for (const f of fingers.values()) k |= f.bit;
     if (k & 4 && !(touch & 4)) buzz(15); // empujón: vibración cortita
     touch = k;
     for (const b of btns) b.classList.toggle('on', !!(k & Number(b.dataset.k)));
   };
   pad.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('.tbtn')) return;
+    const inDpad = dpad.contains(e.target);
+    const isJump = !!e.target.closest('.tbtn.jump');
+    if (!inDpad && !isJump) return;
     e.preventDefault();
     unlockAudio();
-    fingers.set(e.pointerId, bitAt(e.clientX, e.clientY));
+    try {
+      e.target.setPointerCapture(e.pointerId); // los movimientos de este dedo siguen llegando aunque salga del botón
+    } catch {}
+    fingers.set(e.pointerId, inDpad ? { dir: true, bit: dirAt(e.clientX, 0) } : { dir: false, bit: 4 });
     refresh();
   });
   pad.addEventListener('pointermove', (e) => {
-    if (!fingers.has(e.pointerId)) return;
-    fingers.set(e.pointerId, bitAt(e.clientX, e.clientY));
-    refresh();
+    const f = fingers.get(e.pointerId);
+    if (!f?.dir) return;
+    const bit = dirAt(e.clientX, f.bit);
+    if (bit !== f.bit) {
+      f.bit = bit;
+      refresh();
+    }
   });
   const lift = (e) => {
     if (fingers.delete(e.pointerId)) refresh();

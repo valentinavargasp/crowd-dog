@@ -750,8 +750,8 @@ a.btn {
     background: rgba(226, 59, 59, 0.5);
   }
   body.in-game .tbtn.on {
-    transform: scale(0.92);
     background: rgba(255, 255, 255, 0.3);
+    border-color: #fff;
   }
 }
 
@@ -1180,13 +1180,6 @@ input:focus-visible {
   .modal-box.share-box { gap: 8px; padding: 12px; }
 }
 
-/* mientras se sube la imagen del resultado (menos de un segundo) */
-.share-box.wait .btn.net,
-.share-box.wait #btnShareNative {
-  opacity: 0.55;
-  cursor: progress;
-}
-
 /* =========================================================
    USABILIDAD: créditos en todas las pantallas, íconos con nombre, cámara plegable
    ========================================================= */
@@ -1293,4 +1286,14 @@ body.in-game .stage,
     padding: 9px 4px;
     font-size: 9px;
   }
+}
+
+/* ◀ ▶ juntos forman un pad: el dedo que empieza ahí maneja la dirección aunque se corra */
+.dpad {
+  display: flex;
+  gap: 12px;
+  touch-action: none;
+}
+body.in-game .dpad {
+  pointer-events: auto;
 }

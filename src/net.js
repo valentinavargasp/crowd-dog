@@ -35,6 +35,8 @@ export function connect({ code, name, create = false, quick = false, onMessage, 
   const ws = new WebSocket(`${proto}://${location.host}/ws/${code}?${q}`);
   let lastData = Date.now();
   let closed = false;
+  let pingAt = 0;
+  let rtt = 150; // demora ida y vuelta (ms), suavizada
 
   const finish = (e) => {
     if (closed) return;
@@ -49,13 +51,20 @@ export function connect({ code, name, create = false, quick = false, onMessage, 
 
   // mantiene viva la conexión (Cloudflare responde "pong" sin despertar la sala) y detecta cortes silenciosos
   const ping = setInterval(() => {
-    if (ws.readyState === 1) ws.send('ping');
+    if (ws.readyState === 1) {
+      ws.send('ping');
+      pingAt = Date.now();
+    }
     if (Date.now() - lastData > SILENCE_LIMIT) finish({ code: 4999, reason: 'silent' });
   }, PING_EVERY);
 
   ws.onmessage = (e) => {
     lastData = Date.now();
-    if (e.data === 'pong') return;
+    if (e.data === 'pong') {
+      if (pingAt) rtt = rtt * 0.6 + (Date.now() - pingAt) * 0.4;
+      pingAt = 0;
+      return;
+    }
     try {
       onMessage(JSON.parse(e.data));
     } catch (err) {
@@ -65,8 +74,14 @@ export function connect({ code, name, create = false, quick = false, onMessage, 
   ws.onclose = (e) => finish(e);
 
   return {
+    // devuelve si el mensaje salió (no sale mientras se está conectando o reconectando)
     send(msg) {
-      if (ws.readyState === 1) ws.send(JSON.stringify(msg));
+      if (ws.readyState !== 1) return false;
+      ws.send(JSON.stringify(msg));
+      return true;
+    },
+    get rtt() {
+      return rtt;
     },
     get alive() {
       return !closed && Date.now() - lastData < SILENCE_LIMIT;
