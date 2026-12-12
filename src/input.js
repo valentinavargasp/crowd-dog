@@ -76,6 +76,16 @@ export function setupInput(active) {
     if (fingers.delete(e.pointerId)) refresh();
   };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, lift);
+
+  // iPhone: Safari ignora "user-scalable=no" y a veces el touch-action, así que dos toques seguidos en ▲
+  // agrandaban la pantalla. Cancelar el final del toque en los controles y la cancha lo evita (el juego ya
+  // leyó el toque con los eventos "pointer", que llegan antes). Lo mismo con el pellizco mientras jugás.
+  const noZoom = (e) => e.cancelable && e.preventDefault();
+  for (const el of [pad, document.querySelector('.stage')]) {
+    el.addEventListener('touchend', noZoom, { passive: false });
+    el.addEventListener('dblclick', noZoom);
+  }
+  document.addEventListener('gesturestart', (e) => active() && e.preventDefault());
   releaseAll = () => {
     kb = 0;
     fingers.clear();
