@@ -13,7 +13,18 @@ export const TEAM = [
 ];
 
 const P = { grav: 560, jump: 225, speed: 105, cut: 0.45 };
-const OBJ = { grav: 50, hit: 150, cd: 0.22, maxV: 230, maxW: 5 };
+// grav: qué tan rápido caen los inflables (bajo = flotan). hit: fuerza del cabezazo.
+// tame: cuánto pierde el golpe si el inflable ya va rápido hacia ese lado (0 = nada, 1 = mucho).
+const OBJ = { grav: 65, hit: 125, tame: 1, cd: 0.22, maxV: 230, maxW: 5 };
+// Rebotes (0 = no rebota, 1 = devuelve toda la velocidad). Bajos para que los inflables se puedan guiar.
+const BOUNCE = { wall: 0.3, ceil: 0.2, floor: 0.3 };
+// La tribuna de fondo empuja un poco hacia arriba lo que toca sus manos: [mínimo, extra al azar]
+const CROWD_KICK = [10, 12];
+// Ayuda para encajar: cerca del pan y casi alineada, la salchicha se acomoda sola los últimos centímetros
+// (como la ayuda para apuntar de otros juegos; no se ve, se siente más justo).
+const ASSIST = { range: 30, angle: 0.9, pull: 40, turn: 8, damp: 6 };
+// Qué cuenta como "armado": salchicha sobre el pan (en px locales del pan), casi paralela, quieta un rato
+const FIT = { x: 22, yMin: -20, yMax: 0, angle: 0.6, hold: 0.2, decay: 1 };
 
 // Geometría compartida con el render (offsets en px locales)
 export const SAUSAGE_REST_Y = -9; // donde queda la salchicha cuando está dentro del pan
@@ -114,6 +125,30 @@ function wallContact(b, px, py, nx, ny, pen, e, mu) {
   return true;
 }
 
+function assist(pr, dt) {
+  if (!ASSIST.range) return;
+  const b = pr.bun;
+  const s = pr.saus;
+  const c = Math.cos(b.a);
+  const sn = Math.sin(b.a);
+  // punto donde queda la salchicha cuando está adentro
+  const tx = b.x - SAUSAGE_REST_Y * sn;
+  const ty = b.y + SAUSAGE_REST_Y * c;
+  const dx = tx - s.x;
+  const dy = ty - s.y;
+  const d = Math.hypot(dx, dy);
+  const da = angleDiffModPi(b.a - s.a);
+  if (d > ASSIST.range || Math.abs(da) > ASSIST.angle) return;
+  // solo si viene desde arriba del pan (desde abajo lo tiene que esquivar ella)
+  const ly = (s.x - b.x) * -sn + (s.y - b.y) * c;
+  if (ly > 4) return;
+  // más fuerte cuanto más cerca y mejor alineada
+  const k = (1 - d / ASSIST.range) * (1 - Math.abs(da) / ASSIST.angle);
+  s.vx += (dx * ASSIST.pull * k - (s.vx - b.vx) * ASSIST.damp * k) * dt;
+  s.vy += (dy * ASSIST.pull * k - (s.vy - b.vy) * ASSIST.damp * k) * dt;
+  s.w += (da * ASSIST.turn * k - (s.w - b.w) * ASSIST.damp * 0.5 * k) * dt;
+}
+
 function bodyContact(A, B) {
   const ca = worldCircles(A);
   const cb = worldCircles(B);
@@ -172,6 +207,8 @@ function planSpecial(time) {
 const OLA_WINDOW = 0.45;
 const OLA_COOLDOWN = 8;
 let gidCounter = 1;
+
+export const TUNING = { OBJ, BOUNCE, CROWD_KICK, ASSIST, FIT };
 
 export class Game {
   constructor({ mode, time, players }) {
@@ -327,6 +364,7 @@ export class Game {
 
     // inflables
     const wind = this.windForce();
+    if (this.phase === 'play') for (const pr of this.pairs) if (!pr.done) assist(pr, dt);
     for (const b of this.bodies) {
       if (b.locked) continue;
       b.vy += OBJ.grav * dt;
@@ -360,15 +398,15 @@ export class Game {
     for (const b of this.bodies) {
       if (b.locked) continue;
       for (const k of worldCircles(b)) {
-        if (k.x - k.r < 0) wallContact(b, k.x - k.r, k.y, 1, 0, k.r - k.x, 0.5, 0.2);
-        if (k.x + k.r > W) wallContact(b, k.x + k.r, k.y, -1, 0, k.x + k.r - W, 0.5, 0.2);
-        if (k.y - k.r < CEIL) wallContact(b, k.x, k.y - k.r, 0, 1, CEIL - (k.y - k.r), 0.4, 0.2);
+        if (k.x - k.r < 0) wallContact(b, k.x - k.r, k.y, 1, 0, k.r - k.x, BOUNCE.wall, 0.2);
+        if (k.x + k.r > W) wallContact(b, k.x + k.r, k.y, -1, 0, k.x + k.r - W, BOUNCE.wall, 0.2);
+        if (k.y - k.r < CEIL) wallContact(b, k.x, k.y - k.r, 0, 1, CEIL - (k.y - k.r), BOUNCE.ceil, 0.2);
         if (k.y + k.r > OBJ_FLOOR) {
-          wallContact(b, k.x, k.y + k.r, 0, -1, k.y + k.r - OBJ_FLOOR, 0.5, 0.3);
+          wallContact(b, k.x, k.y + k.r, 0, -1, k.y + k.r - OBJ_FLOOR, BOUNCE.floor, 0.3);
           // la tribuna de fondo también manotea un poquito
           if (b.floorCd <= 0) {
             b.floorCd = 0.35;
-            applyImpulse(b, k.x - b.x, 0, (Math.random() - 0.5) * 20, -(18 + Math.random() * 22) * b.m);
+            applyImpulse(b, k.x - b.x, 0, (Math.random() - 0.5) * 20, -(CROWD_KICK[0] + Math.random() * CROWD_KICK[1]) * b.m);
           }
         }
       }
@@ -445,7 +483,10 @@ export class Game {
         const l = Math.hypot(nx, ny) || 1;
         nx /= l;
         ny /= l;
-        const mag = OBJ.hit * this.mult(p) * (rising ? 1.15 : 0.8);
+        // si ya va rápido hacia donde lo empujás, el golpe suma menos: se guía en vez de salir disparado
+        const along = target.vx * nx + target.vy * ny;
+        const tame = clamp(1 - Math.max(0, along) / OBJ.maxV * OBJ.tame, 0.35, 1);
+        const mag = OBJ.hit * this.mult(p) * (rising ? 1.15 : 0.8) * tame;
         const px = k.x - (dx / (d || 1)) * k.r;
         const py = k.y - (dy / (d || 1)) * k.r;
         applyImpulse(target, px - target.x, py - target.y, nx * mag, ny * mag);
@@ -470,10 +511,10 @@ export class Game {
       const ly = dx * sn + dy * c;
       const da = angleDiffModPi(s.a - b.a);
       pr.best = Math.min(pr.best, Math.hypot(dx, dy)); // lo más cerca que estuvieron (para el cartel del final)
-      const ok = Math.abs(lx) < 20 && ly > -18 && ly < -2 && Math.abs(da) < 0.45;
+      const ok = Math.abs(lx) < FIT.x && ly > FIT.yMin && ly < FIT.yMax && Math.abs(da) < FIT.angle;
       if (ok) pr.hold += dt;
-      else pr.hold = Math.max(0, pr.hold - dt * 2);
-      if (pr.hold > 0.3) {
+      else pr.hold = Math.max(0, pr.hold - dt * FIT.decay);
+      if (pr.hold > FIT.hold) {
         pr.done = true;
         pr.flip = Math.abs(angleDiff(s.a - b.a)) > Math.PI / 2 ? Math.PI : 0;
         s.locked = b;
